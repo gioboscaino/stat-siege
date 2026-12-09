@@ -1248,7 +1248,7 @@ function simulate(H, V, seed, casts) {
 if (typeof module !== 'undefined') module.exports = { BAL, CHAMP, setField, ACTS, SPELLS, castSpell, DEF, HERO_TYPES, VILL_TYPES, simulate, newBattle, step };
 
 // ===== Classifica condivisa e profilo online (capacità db e user della piattaforma) =====
-const Online = (() => {
+const OnlineClaude = (() => {
   let db = null, user = null, uid = null, ready = false, saveT = null;
   const withTimeout = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(null), ms))]);
   async function init(onProfile) {
@@ -1294,6 +1294,83 @@ const Online = (() => {
   }
   async function wipe() { if (!ready) return; try { await db.doc('classifica/' + uid).delete(); } catch (e) {} }
   return { init, save, board, nameTaken, wipe, ready: () => ready };
+})();
+
+// ===== Fuori da claude.ai (per esempio su GitHub Pages): classifica e profilo su Supabase =====
+// Valori pubblici del progetto Supabase: l'URL e la chiave "anon" (o "publishable") si possono mettere nella pagina.
+// La sicurezza la danno le regole di accesso scritte nel database (Row Level Security).
+const SUPABASE_URL = '';
+const SUPABASE_KEY = '';
+const OnlineSupabase = (() => {
+  let sb = null, uid = null, ready = false, saveT = null;
+  const withTimeout = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(null), ms))]);
+  const loadLib = () => new Promise(res => {
+    if (window.supabase) return res(true);
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js';
+    s.onload = () => res(true); s.onerror = () => res(false);
+    document.head.appendChild(s);
+  });
+  async function init(onProfile) {
+    if (!SUPABASE_URL || !SUPABASE_KEY) return false;
+    try {
+      if (!await withTimeout(loadLib(), 10000) || !window.supabase) return false;
+      sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, storageKey: 'statsiege-auth' } });
+      let { data } = await sb.auth.getSession();
+      let user = data && data.session && data.session.user;
+      if (!user) { const r = await withTimeout(sb.auth.signInAnonymously(), 10000); user = r && r.data && r.data.user; }
+      if (!user) return false;
+      uid = user.id; ready = true;
+      try {
+        const r = await withTimeout(sb.from('profili').select('dati').eq('uid', uid).maybeSingle(), 10000);
+        if (r && r.data && r.data.dati && onProfile) onProfile(r.data.dati);
+      } catch (e) {}
+      return true;
+    } catch (e) { ready = false; return false; }
+  }
+  function save() {
+    if (!ready || typeof P === 'undefined' || !P) return;
+    clearTimeout(saveT);
+    saveT = setTimeout(async () => {
+      try {
+        await sb.from('profili').upsert({ uid, dati: JSON.parse(JSON.stringify(P)) });
+        if (P.anon) { if (P.inBoard) { await sb.from('classifica').delete().eq('uid', uid); P.inBoard = false; } }
+        else if (P.nome) {
+          P.inBoard = true;
+          await sb.from('classifica').upsert({ uid, nome: String(P.nome).slice(0, 18), coppe: P.coppe | 0, vinte: P.vinte | 0, partite: P.partite | 0, atto: P.maxAct | 0 });
+        }
+      } catch (e) {}
+    }, 400);
+  }
+  async function board() {
+    if (!ready) return null;
+    try {
+      const r = await withTimeout(sb.from('classifica').select('uid,nome,coppe,vinte,partite,atto').order('coppe', { ascending: false }).limit(100), 10000);
+      if (!r || r.error) return null;
+      return { me: uid, rows: r.data.map(d => ({ id: d.uid, ...d })) };
+    } catch (e) { return null; }
+  }
+  async function nameTaken(name) {
+    const b = await board(); if (!b) return false;
+    const k = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    return b.rows.some(r => r.id !== b.me && k(r.nome) === k(name));
+  }
+  async function wipe() { if (!ready) return; try { await sb.from('classifica').delete().eq('uid', uid); await sb.from('profili').delete().eq('uid', uid); } catch (e) {} }
+  return { init, save, board, nameTaken, wipe, ready: () => ready };
+})();
+
+// sceglie da solo: dentro claude.ai usa il database dell'artifact, altrove Supabase
+const Online = (() => {
+  let impl = null;
+  async function init(onProfile) {
+    if (window.claude && window.claude.use && await OnlineClaude.init(onProfile)) { impl = OnlineClaude; return true; }
+    if (await OnlineSupabase.init(onProfile)) { impl = OnlineSupabase; return true; }
+    return false;
+  }
+  return {
+    init, save: () => impl && impl.save(), board: () => impl ? impl.board() : Promise.resolve(null),
+    nameTaken: n => impl ? impl.nameTaken(n) : Promise.resolve(false), wipe: () => impl && impl.wipe(), ready: () => !!(impl && impl.ready()),
+  };
 })();
 
 // ===== Interfaccia =====
