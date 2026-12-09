@@ -1299,8 +1299,8 @@ const OnlineClaude = (() => {
 // ===== Fuori da claude.ai (per esempio su GitHub Pages): classifica e profilo su Supabase =====
 // Valori pubblici del progetto Supabase: l'URL e la chiave "anon" (o "publishable") si possono mettere nella pagina.
 // La sicurezza la danno le regole di accesso scritte nel database (Row Level Security).
-const SUPABASE_URL = '';
-const SUPABASE_KEY = '';
+const SUPABASE_URL = 'https://gwjyybcrbeowwbekudin.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_otGJUcgZetX_ZZg7id3W4Q_TxrO2xvJ';
 const OnlineSupabase = (() => {
   let sb = null, uid = null, ready = false, saveT = null;
   const withTimeout = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(null), ms))]);

@@ -30,3 +30,9 @@ create policy "classifica: cancella la propria riga" on public.classifica for de
 create policy "profili: solo il proprietario" on public.profili for all using (auth.uid() = uid) with check (auth.uid() = uid);
 
 create index if not exists classifica_coppe on public.classifica (coppe desc);
+
+-- permessi per l'API (il progetto non li concede in automatico alle tabelle nuove)
+grant usage on schema public to anon, authenticated;
+grant select on public.classifica to anon, authenticated;
+grant insert, update, delete on public.classifica to authenticated;
+grant select, insert, update, delete on public.profili to authenticated;

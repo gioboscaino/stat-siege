@@ -18,6 +18,6 @@ Dentro il gioco, "Come funziona" spiega regole, simulazione e distribuzioni.
 ## Note
 
 - Il gioco è un'unica pagina HTML, senza installazione. Le immagini sono nella cartella `assets`.
-- Su GitHub Pages i progressi (coppe, livelli, sblocchi) restano salvati nel browser di chi gioca. La classifica condivisa funziona solo nella versione pubblicata su claude.ai.
+- Fuori da claude.ai, classifica e profili sono salvati su Supabase. Ogni giocatore ha un account anonimo legato al proprio browser. Lo script `supabase.sql` crea tabelle, regole di accesso e permessi.
 
 Created by Giovanni Boscaino
