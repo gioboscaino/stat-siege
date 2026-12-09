@@ -198,8 +198,8 @@ h2{font-size:5.4cqw;font-weight:700;color:var(--gold2);-webkit-text-stroke:.4cqw
 #rewards .rw{background:rgba(36,26,56,.82);color:#fff;border-radius:2cqw;padding:1cqw 3cqw;font-size:3cqw;font-weight:600;text-align:center}
 #rewards .rw.up{background:rgba(31,143,122,.9)}
 #rewards .rw.big{background:linear-gradient(#ffd977,#f4a92a);color:#2b2140;font-size:3.4cqw}
-#nameIn{font-family:inherit;font-size:16px;font-size:max(16px,4.4cqw);padding:2cqw 3cqw;border-radius:2.4cqw;border:.6cqw solid #ffd977;width:74cqw;margin-top:4cqw;text-align:center;color:#fff;background:rgba(20,14,36,.75);caret-color:#ffd977}
-#nameIn::placeholder{color:rgba(255,255,255,.55)}
+#nameIn,#pwdIn{font-family:inherit;font-size:16px;font-size:max(16px,4.4cqw);padding:2cqw 3cqw;border-radius:2.4cqw;border:.6cqw solid #ffd977;width:74cqw;margin-top:4cqw;text-align:center;color:#fff;background:rgba(20,14,36,.75);caret-color:#ffd977}
+#nameIn::placeholder,#pwdIn::placeholder{color:rgba(255,255,255,.55)}
 #nameOv,#board,#resetOv{z-index:50}
 #boardList{width:100%;border-collapse:collapse;font-size:2.9cqw}
 #boardList th,#boardList td{padding:1cqw .8cqw;border-bottom:.2cqw solid #e4ddd0;text-align:left}
@@ -304,13 +304,15 @@ h2{font-size:5.4cqw;font-weight:700;color:var(--gold2);-webkit-text-stroke:.4cqw
   </div>
 
   <div class="ov" id="nameOv">
-    <h2>Come ti chiami?</h2>
-    <div class="sub">Il nome comparirà nella classifica, accanto alle coppe che guadagni.</div>
-    <input id="nameIn" maxlength="18" autocomplete="off" placeholder="Il tuo nome da statistico">
+    <h2 id="nameTitle">Come ti chiami?</h2>
+    <div class="sub" id="nameSub" style="max-width:84cqw">Il nome comparirà nella classifica, accanto alle coppe che guadagni.</div>
+    <input id="nameIn" maxlength="18" autocomplete="username" placeholder="Il tuo nome da statistico">
+    <input id="pwdIn" type="password" maxlength="64" autocomplete="new-password" placeholder="Scegli una password" style="display:none">
     <div class="sub" id="nameErr" style="color:#ffb3b3;min-height:4cqw"></div>
     <button class="btn" id="bName">Conferma</button>
+    <button class="lnk" id="bResume" style="display:none;margin-top:2.4cqw;font-size:3.4cqw">Hai già giocato altrove? Riprendi la partita</button>
     <button class="btn small" id="bAnon" style="margin-top:3cqw">Gioca in anonimo</button>
-    <div class="sub" style="font-size:2.7cqw;max-width:80cqw;margin-top:1.4cqw">In anonimo coppe e carte si salvano lo stesso, ma il tuo nome e il tuo punteggio non compaiono nella classifica. Puoi cambiare idea quando vuoi dalla schermata del mazzo.</div>
+    <div class="sub" id="anonNote" style="font-size:2.7cqw;max-width:80cqw;margin-top:1.4cqw">In anonimo coppe e carte si salvano lo stesso, ma il tuo nome e il tuo punteggio non compaiono nella classifica. Puoi cambiare idea quando vuoi dalla schermata del mazzo.</div>
   </div>
   <div class="ov" id="gloss">
     <h2>Come funziona</h2>
@@ -1356,20 +1358,33 @@ const OnlineSupabase = (() => {
     return b.rows.some(r => r.id !== b.me && k(r.nome) === k(name));
   }
   async function wipe() { if (!ready) return; try { await sb.from('classifica').delete().eq('uid', uid); await sb.from('profili').delete().eq('uid', uid); } catch (e) {} }
-  return { init, save, board, nameTaken, wipe, ready: () => ready };
+  // nome + password: la password resta nel database solo come hash, e serve a riprendere la partita da un altro browser
+  async function register(nome, pwd) {
+    if (!ready) return 'non collegato';
+    try { const r = await withTimeout(sb.rpc('registra', { nome, pwd }), 10000); return r && !r.error ? r.data : 'errore'; } catch (e) { return 'errore'; }
+  }
+  async function resume(nome, pwd) {
+    if (!ready) return { esito: 'non collegato' };
+    try { const r = await withTimeout(sb.rpc('riprendi', { nome, pwd }), 12000); return r && !r.error ? r.data : { esito: 'errore' }; } catch (e) { return { esito: 'errore' }; }
+  }
+  return { init, save, board, nameTaken, wipe, register, resume, ready: () => ready };
 })();
 
 // sceglie da solo: dentro claude.ai usa il database dell'artifact, altrove Supabase
 const Online = (() => {
-  let impl = null;
+  let impl = null, kind = null, done;
+  const whenReady = new Promise(r => { done = r; });
   async function init(onProfile) {
-    if (window.claude && window.claude.use && await OnlineClaude.init(onProfile)) { impl = OnlineClaude; return true; }
-    if (await OnlineSupabase.init(onProfile)) { impl = OnlineSupabase; return true; }
-    return false;
+    if (window.claude && window.claude.use && await OnlineClaude.init(onProfile)) { impl = OnlineClaude; kind = 'claude'; done(); return true; }
+    if (await OnlineSupabase.init(onProfile)) { impl = OnlineSupabase; kind = 'supabase'; done(); return true; }
+    done(); return false;
   }
   return {
     init, save: () => impl && impl.save(), board: () => impl ? impl.board() : Promise.resolve(null),
     nameTaken: n => impl ? impl.nameTaken(n) : Promise.resolve(false), wipe: () => impl && impl.wipe(), ready: () => !!(impl && impl.ready()),
+    kind: () => kind, whenReady: ms => Promise.race([whenReady, new Promise(r => setTimeout(r, ms || 4000))]),
+    register: (n, p) => impl && impl.register ? impl.register(n, p) : Promise.resolve('non collegato'),
+    resume: (n, p) => impl && impl.resume ? impl.resume(n, p) : Promise.resolve({ esito: 'non collegato' }),
   };
 })();
 
@@ -1494,7 +1509,7 @@ function renderDeck() {
   $('#coll').innerHTML = HERO_TYPES.map(t => ccHTML(t, deckSel.includes(t) ? 'in' : '')).join('');
   $('#vdeck').innerHTML = vDeck.map(t => ccHTML(t)).join('');
   const next = Object.entries(UNLOCK_AT).filter(([t, c]) => P.coppe < c).sort((a, b) => a[1] - b[1])[0];
-  $('#profile').innerHTML = `<b class="pn"></b> · <b>🏆 ${P.coppe} coppe</b> · ${rankOf(P.coppe)} · ${P.vinte} vittorie su ${P.partite}${next ? `<br><small>A ${next[1]} coppe si sblocca ${DEF[next[0]].name}</small>` : ''}<br><button class="lnk" id="bRen">cambia nome</button> · <button class="lnk" id="bBoard1">classifica</button> · <button class="lnk" id="bGloss1">come funziona</button> · <button class="lnk" id="bReset">ricomincia da zero</button>`;
+  $('#profile').innerHTML = `<b class="pn"></b> · <b>🏆 ${P.coppe} coppe</b> · ${rankOf(P.coppe)} · ${P.vinte} vittorie su ${P.partite}${next ? `<br><small>A ${next[1]} coppe si sblocca ${DEF[next[0]].name}</small>` : ''}<br><button class="lnk" id="bRen">${Online.kind() === 'supabase' ? (P.hasPwd ? 'cambia nome o password' : 'imposta una password') : 'cambia nome'}</button> · <button class="lnk" id="bBoard1">classifica</button> · <button class="lnk" id="bGloss1">come funziona</button> · <button class="lnk" id="bReset">ricomincia da zero</button>`;
   $('#profile .pn').textContent = P.anon ? 'Anonimo' : (P.nome || 'Senza nome');
   $('#bRen').textContent = P.anon ? 'scegli un nome ed entra in classifica' : 'cambia nome o gioca in anonimo';
   $('#bPlay').disabled = deckSel.length < 4;
@@ -1544,30 +1559,63 @@ $('#diff').addEventListener('click', e => {
 $('#bStart').addEventListener('click', () => { $('#title').classList.remove('on'); if (!P.nome && !P.anon) askName(true); else openDeck(); });
 // ---------- nome utente ----------
 let nameThen = false;
-function askName(thenDeck) {
-  nameThen = thenDeck;
-  $('#nameIn').value = P.nome || '';
+let nameMode = 'new';
+function setNameMode(m) {
+  nameMode = m;
+  const pw = Online.kind() === 'supabase';
+  $('#nameTitle').textContent = m === 'resume' ? 'Riprendi la partita' : 'Come ti chiami?';
+  $('#nameSub').textContent = m === 'resume' ? 'Scrivi il nome e la password che hai scelto la prima volta: coppe, carte e posto in classifica tornano qui.'
+    : pw ? 'Il nome comparirà nella classifica. Con la password potrai riprendere la partita da un altro browser o da un altro dispositivo.'
+    : 'Il nome comparirà nella classifica, accanto alle coppe che guadagni.';
+  $('#pwdIn').style.display = pw ? '' : 'none';
+  $('#pwdIn').placeholder = m === 'resume' ? 'La tua password' : 'Scegli una password (almeno 4 caratteri)';
+  $('#pwdIn').autocomplete = m === 'resume' ? 'current-password' : 'new-password';
+  $('#bName').textContent = m === 'resume' ? 'Entra' : 'Conferma';
+  $('#bResume').style.display = pw ? '' : 'none';
+  $('#bResume').textContent = m === 'resume' ? 'Sono nuovo: scelgo un nome' : 'Hai già giocato altrove? Riprendi la partita';
+  $('#bAnon').style.display = $('#anonNote').style.display = m === 'resume' ? 'none' : '';
   $('#nameErr').textContent = '';
+}
+async function askName(thenDeck) {
+  nameThen = thenDeck;
+  $('#nameIn').value = P.nome || ''; $('#pwdIn').value = '';
   $('#nameOv').classList.add('on');
+  setNameMode('new');
+  if (!Online.kind()) { $('#nameErr').textContent = 'Mi collego…'; await Online.whenReady(5000); setNameMode('new'); }
   setTimeout(() => $('#nameIn').focus(), 50);
 }
+function closeName() { $('#nameOv').classList.remove('on'); if (nameThen) openDeck(); else renderDeck(); }
 async function confirmName() {
-  const v = $('#nameIn').value.replace(/\s+/g, ' ').trim().slice(0, 18);
-  if (v.length < 2) { $('#nameErr').textContent = 'Scegli un nome di almeno 2 caratteri.'; return; }
-  if (v.toLowerCase() !== String(P.nome || '').toLowerCase()) {
-    $('#nameErr').textContent = 'Controllo che il nome sia libero…';
-    if (await Online.nameTaken(v)) { $('#nameErr').textContent = `"${v}" è già usato da un altro giocatore in classifica. Scegline un altro.`; return; }
+  const v = $('#nameIn').value.replace(/\s+/g, ' ').trim().slice(0, 18), pwd = $('#pwdIn').value;
+  const pw = Online.kind() === 'supabase', err = t => { $('#nameErr').textContent = t; };
+  if (v.length < 2) return err('Scegli un nome di almeno 2 caratteri.');
+  if (nameMode === 'resume') {
+    if (!pwd) return err('Scrivi la password.');
+    err('Cerco la tua partita…');
+    const r = await Online.resume(v, pwd);
+    if (!r || r.esito !== 'ok') return err(r && r.esito === 'nome o password sbagliati' ? 'Nome o password sbagliati.' : 'Non riesco a collegarmi: riprova tra poco.');
+    if (r.profilo) { P = { ...P, ...r.profilo }; for (const t of HERO_TYPES) P.cards[t] = P.cards[t] || { lvl: 1, copie: 0 }; }
+    P.nome = P.nome || v; P.anon = false; P.hasPwd = true; saveP();
+    return closeName();
+  }
+  if (pw) {
+    if (pwd.length < 4) return err('Scegli una password di almeno 4 caratteri: ti servirà per riprendere la partita altrove.');
+    err('Controllo che il nome sia libero…');
+    const r = await Online.register(v, pwd);
+    if (r === 'nome occupato') return err(`"${v}" è già usato da un altro giocatore. Scegline un altro, oppure, se è tuo, usa "Riprendi la partita".`);
+    if (r !== 'ok') return err('Non riesco a collegarmi: riprova tra poco.');
+    P.hasPwd = true;
+  } else if (v.toLowerCase() !== String(P.nome || '').toLowerCase()) {
+    err('Controllo che il nome sia libero…');
+    if (await Online.nameTaken(v)) return err(`"${v}" è già usato da un altro giocatore in classifica. Scegline un altro.`);
   }
   P.nome = v; P.anon = false; saveP();
-  $('#nameOv').classList.remove('on');
-  if (nameThen) openDeck(); else renderDeck();
+  closeName();
 }
+$('#bResume').addEventListener('click', () => setNameMode(nameMode === 'resume' ? 'new' : 'resume'));
+$('#pwdIn').addEventListener('keydown', e => { if (e.key === 'Enter') confirmName(); });
 $('#bName').addEventListener('click', confirmName);
-$('#bAnon').addEventListener('click', () => {
-  P.anon = true; saveP();
-  $('#nameOv').classList.remove('on');
-  if (nameThen) openDeck(); else renderDeck();
-});
+$('#bAnon').addEventListener('click', () => { P.anon = true; saveP(); closeName(); });
 $('#nameIn').addEventListener('keydown', e => { if (e.key === 'Enter') confirmName(); });
 $('#deck').addEventListener('click', e => {
   if (e.target.id === 'bRen') askName(false);

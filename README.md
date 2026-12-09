@@ -18,6 +18,6 @@ Dentro il gioco, "Come funziona" spiega regole, simulazione e distribuzioni.
 ## Note
 
 - Il gioco è un'unica pagina HTML, senza installazione. Le immagini sono nella cartella `assets`.
-- Fuori da claude.ai, classifica e profili sono salvati su Supabase. Ogni giocatore ha un account anonimo legato al proprio browser. Lo script `supabase.sql` crea tabelle, regole di accesso e permessi.
+- Fuori da claude.ai, classifica e profili sono salvati su Supabase. Chi sceglie un nome imposta anche una password: con nome e password può riprendere la partita da un altro browser o dispositivo. Gli script `supabase.sql` e `supabase_account.sql` creano tabelle, regole di accesso, permessi e le due funzioni per registrarsi e riprendere la partita.
 
 Created by Giovanni Boscaino
