@@ -1,0 +1,2294 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stat Siege – L'assedio degli errori statistici</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: gioco mobile allegro, da tasca. IDEA: un draft a orde, dove le copie di un'unità sono la n.
+   PICTURE: l'arena con gli eserciti in file. COLOUR: viola notte, sabbia, oro per le azioni, verde UP, oro ×2.
+   TYPE: Fredoka arrotondato. LAYOUT: schermo verticale da telefono, tutto dentro l'arena. */
+:root{--ink:#2b2140;--gold:#f4b73a;--gold2:#ffd977;--blue:#4c7bf0;--red:#e0525e;--green:#4fcf6a;--card:#fff3dc}
+*{box-sizing:border-box;margin:0;padding:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html,body{height:100%;background:#2a2040;font-family:'Fredoka',system-ui,-apple-system,'Segoe UI',sans-serif;color:var(--ink);-webkit-user-select:none;user-select:none;overflow:hidden}
+#app{height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px}
+#arena{position:relative;width:min(96vw,calc((100dvh - 30px) * 0.5625));aspect-ratio:1449/2576;background:url(assets/arena.jpg) center/100% 100% no-repeat;border-radius:2.5cqw;overflow:hidden;container-type:inline-size;box-shadow:0 10px 40px rgba(0,0,0,.45)}
+#cv{position:absolute;inset:0;width:100%;height:100%;z-index:5}
+footer{font-size:10px;color:#9d93b3}
+
+/* HUD come nel gioco: tu VS cattivi */
+#hud{position:absolute;left:2cqw;right:2cqw;top:2cqw;z-index:20;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;pointer-events:none}
+.side{border-radius:2cqw;padding:1cqw 2cqw;color:#fff;font-weight:600;font-size:3cqw;display:flex;flex-direction:column;gap:.4cqw;box-shadow:0 .7cqw 0 rgba(0,0,0,.25)}
+.side.h{background:linear-gradient(#5d8cff,#3a5fd0);align-items:flex-start}
+.side.v{background:linear-gradient(#f26a74,#c43c4a);align-items:flex-end}
+.side .hearts{font-size:3.4cqw;letter-spacing:.2cqw;line-height:1}
+.vs{font-weight:700;font-size:5cqw;color:#fff;-webkit-text-stroke:.5cqw var(--ink);paint-order:stroke;padding:0 1.5cqw}
+#rnd{position:absolute;left:50%;top:13cqw;transform:translateX(-50%);z-index:20;font-size:2.8cqw;font-weight:600;color:#fff;background:rgba(43,33,64,.75);border-radius:9cqw;padding:.6cqw 2.6cqw;pointer-events:none}
+#banner{position:absolute;left:50%;top:18cqw;transform:translateX(-50%) scale(.6);opacity:0;z-index:21;background:linear-gradient(#f26a74,#c43c4a);color:#fff;font-weight:700;font-size:3.4cqw;border-radius:9cqw;padding:1cqw 3cqw;white-space:nowrap;box-shadow:0 .7cqw 0 rgba(0,0,0,.3);transition:all .25s;pointer-events:none}
+#banner.on{opacity:1;transform:translateX(-50%) scale(1)}
+
+/* draft */
+#draft{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);z-index:22;display:none;flex-direction:column;align-items:center;gap:1.5cqw}
+#draft.on{display:flex}
+#bonus{display:none;background:linear-gradient(#7fd3ff,#3f9be0);color:#fff;font-weight:700;font-size:3.4cqw;border-radius:2cqw 2cqw 0 0;padding:1cqw 4cqw;-webkit-text-stroke:.3cqw #1d4f86;paint-order:stroke}
+#bonus.on{display:block}
+#cards{display:flex;gap:1.6cqw;padding:2cqw;border-radius:3cqw}
+#cards.bonus{background:rgba(127,211,255,.35)}
+.dc{pointer-events:auto;cursor:pointer;width:27cqw;aspect-ratio:3/4;background:var(--card);border-radius:2.6cqw;box-shadow:0 1cqw 0 #b89c6a,0 2cqw 2.4cqw rgba(0,0,0,.35);display:flex;flex-direction:column;align-items:center;position:relative;transition:transform .12s;overflow:hidden}
+.dc:hover{transform:translateY(-1.2cqw)}
+.dc.up{background:linear-gradient(#b6f5a8,#6fd36a);box-shadow:0 1cqw 0 #3e9a3c,0 2cqw 2.4cqw rgba(0,0,0,.35)}
+.dc.x2{background:linear-gradient(#ffe9a0,#f6c247);box-shadow:0 1cqw 0 #b88514,0 2cqw 2.4cqw rgba(0,0,0,.35)}
+.dc .pic{flex:1;width:100%;position:relative;display:flex;align-items:center;justify-content:center}
+.dc .pic img{position:absolute;width:44%}
+.dc .lab{width:100%;text-align:center;font-weight:700;font-size:3.1cqw;line-height:1.05;padding:1.2cqw 1cqw 1.6cqw;background:rgba(0,0,0,.06);min-height:9cqw;display:flex;align-items:center;justify-content:center}
+.dc .badge{position:absolute;right:1.2cqw;top:1cqw;background:var(--ink);color:#fff;font-size:2.5cqw;font-weight:700;border-radius:9cqw;padding:.2cqw 1.4cqw;z-index:2}
+.dc .big{position:absolute;right:6%;top:36%;font-size:7cqw;font-weight:700;color:#fff;-webkit-text-stroke:.6cqw var(--ink);paint-order:stroke;z-index:2}
+#prog{display:flex;align-items:center;gap:1.4cqw;color:#fff;font-weight:600;font-size:2.9cqw;background:rgba(43,33,64,.8);border-radius:9cqw;padding:.8cqw 2.6cqw}
+#prog i{display:inline-block;width:5cqw;height:1.6cqw;border-radius:1cqw;background:rgba(255,255,255,.25)}
+#prog i.on{background:var(--gold)}
+
+#fightTxt{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%) scale(.5);z-index:23;font-size:11cqw;font-weight:700;color:#fff;-webkit-text-stroke:.9cqw var(--ink);paint-order:stroke;opacity:0;pointer-events:none;transition:all .3s}
+#fightTxt.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#speed{position:absolute;right:2.5cqw;bottom:2.5cqw;z-index:25;display:none;gap:1.2cqw}
+#speed.on{display:flex}
+#speed button{pointer-events:auto;cursor:pointer;font-family:inherit;font-weight:700;font-size:3cqw;border:none;border-radius:1.6cqw;padding:1cqw 2.2cqw;background:rgba(43,33,64,.8);color:#fff;min-height:7cqw}
+#speed button.on{background:var(--gold);color:var(--ink)}
+#clock{position:absolute;left:2.5cqw;bottom:2.5cqw;z-index:25;display:none;font-size:3cqw;font-weight:600;background:rgba(43,33,64,.8);color:#fff;border-radius:1.6cqw;padding:1cqw 2.2cqw}
+#clock.on{display:block}
+#count{position:absolute;left:2.5cqw;bottom:2.5cqw;z-index:25;display:none;font-size:2.8cqw;font-weight:600;background:rgba(43,33,64,.8);color:#fff;border-radius:1.6cqw;padding:1cqw 2.2cqw;max-width:60cqw}
+#count.on{display:block}
+
+/* overlay generici */
+.ov{position:absolute;inset:0;z-index:30;display:none;flex-direction:column;align-items:center;justify-content:center;padding:4cqw;background:rgba(36,26,56,.8);color:#fff;text-align:center}
+.ov.on{display:flex}
+h1{font-size:10cqw;line-height:1;font-weight:700;color:var(--gold2);-webkit-text-stroke:.7cqw var(--ink);paint-order:stroke;text-shadow:0 1.2cqw 0 var(--ink)}
+h2{font-size:5.4cqw;font-weight:700;color:var(--gold2);-webkit-text-stroke:.4cqw var(--ink);paint-order:stroke}
+.sub{font-size:3.3cqw;opacity:.9;margin-top:1.4cqw}
+.btn{pointer-events:auto;cursor:pointer;border:none;font-family:inherit;font-weight:700;font-size:4.6cqw;color:#fff;-webkit-text-stroke:.35cqw #2c6b1f;paint-order:stroke;background:linear-gradient(#8ef06a,#3fb336);border-radius:3cqw;padding:2.2cqw 8cqw;box-shadow:0 1.1cqw 0 #2c7a22,0 1.6cqw 2cqw rgba(0,0,0,.3);transition:transform .08s}
+.btn:active{transform:translateY(.8cqw);box-shadow:0 .3cqw 0 #2c7a22}
+.btn:disabled{filter:grayscale(1);opacity:.5;cursor:default}
+.btn.or{background:linear-gradient(#ffd977,#f4a92a);-webkit-text-stroke:.35cqw #8a4d07;box-shadow:0 1.1cqw 0 #b56b12}
+.rules{background:rgba(255,255,255,.1);border-radius:3cqw;padding:2.6cqw 3.6cqw;margin:3cqw 0;text-align:left;font-size:3cqw;line-height:1.35}
+.rules p+p{margin-top:1.4cqw}
+.rules b{color:var(--gold2)}
+
+/* collezione / mazzo */
+#deck{justify-content:flex-start;padding-top:5cqw;overflow-y:auto;background:linear-gradient(#6b4fd0,#3b2a86)}
+#deckTop{display:flex;gap:1.6cqw;margin:2cqw 0 1cqw;background:rgba(0,0,0,.2);padding:1.6cqw;border-radius:2.6cqw;min-height:21cqw}
+.slot{width:17cqw;aspect-ratio:3/4;border-radius:2cqw;border:.5cqw dashed rgba(255,255,255,.35)}
+.cc{position:relative;width:17cqw;aspect-ratio:3/4;border-radius:2cqw;background:linear-gradient(#ffd9a6,#f6b26b);box-shadow:0 .8cqw 0 #b5713a;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;cursor:pointer;pointer-events:auto;overflow:hidden}
+.cc img{width:80%;margin-bottom:auto;margin-top:1.4cqw}
+.cc span{width:100%;font-size:2.1cqw;font-weight:600;color:#fff;background:rgba(43,33,64,.65);padding:.6cqw .4cqw;line-height:1.05}
+.cc .n{position:absolute;right:1cqw;top:.6cqw;font-size:2.3cqw;font-weight:700;color:#fff;background:var(--ink);border-radius:9cqw;padding:0 1.2cqw}
+.cc.sel{outline:.8cqw solid var(--gold2)}
+.cc.in{opacity:.35}
+#coll{display:grid;grid-template-columns:repeat(5,15cqw);gap:1.6cqw;margin-top:2cqw}
+#coll .cc{width:15cqw}
+#detail{display:none;position:absolute;left:4cqw;right:4cqw;top:50%;transform:translateY(-50%);background:#fff3dc;color:var(--ink);border-radius:4cqw;padding:4cqw;z-index:40;text-align:left;box-shadow:0 3cqw 6cqw rgba(0,0,0,.5)}
+#detail.on{display:block}
+#detail .hd{display:flex;gap:3cqw;align-items:center}
+#detail .hd img{width:24cqw}
+#detail h3{font-size:5cqw;line-height:1.05}
+#detail .cpt{font-size:3cqw;font-style:italic;color:#6b5a85;margin-top:1cqw}
+#detail .stats{display:grid;grid-template-columns:1fr 1fr;gap:1.6cqw;margin:3cqw 0}
+#detail .st{background:#f3e2c2;border-radius:2cqw;padding:1.6cqw 2cqw;font-size:2.6cqw}
+#detail .st b{display:block;font-size:3.4cqw}
+#detail .ab{font-size:3cqw;line-height:1.35;background:#f3e2c2;border-radius:2cqw;padding:2cqw}
+#detail .row{display:flex;gap:2cqw;justify-content:center;margin-top:3cqw}
+#detail .x{position:absolute;right:2.4cqw;top:2cqw;font-size:4cqw;font-weight:700;cursor:pointer;background:var(--red);color:#fff;width:7cqw;height:7cqw;border-radius:1.6cqw;display:flex;align-items:center;justify-content:center;border:none;font-family:inherit}
+#vdeck{display:flex;gap:1.4cqw;justify-content:center}
+#vdeck .cc{background:linear-gradient(#ffb0b5,#e05a66);box-shadow:0 .8cqw 0 #9c2c38;width:13cqw}
+
+/* schermata VS */
+#vsScr{background:repeating-linear-gradient(0deg,rgba(255,255,255,.06) 0 1px,transparent 1px 10cqw),radial-gradient(ellipse at 50% 35%,#3b2a86,#140c2a 78%);gap:4cqw;justify-content:center;padding-bottom:10cqw;overflow:hidden}
+#vsChart{display:flex;gap:10cqw;align-items:flex-end;margin-top:4cqw;padding:0 6cqw 2cqw;border-bottom:.7cqw solid rgba(255,255,255,.8);position:relative}
+#vsChart .c{display:flex;flex-direction:column;align-items:center;gap:2cqw}
+#vsChart .bar{display:flex;flex-direction:column-reverse;gap:1.2cqw;width:22cqw}
+#vsChart .bar i{display:block;height:13cqw;border-radius:1.6cqw;background:var(--col);box-shadow:0 0 3cqw color-mix(in srgb,var(--col) 60%,transparent),inset 0 -1.2cqw 0 rgba(0,0,0,.2)}
+#vsChart .bar i.gone{background:transparent;box-shadow:none;border:.5cqw dashed rgba(255,255,255,.25)}
+#vsChart .bar i.fall{animation:fall 1.6s .6s cubic-bezier(.5,0,.8,.4) forwards}
+@keyframes fall{0%{transform:none;opacity:1}25%{transform:translateY(-3cqw) rotate(-4deg)}100%{transform:translateY(90cqw) rotate(25deg);opacity:0}}
+#vsChart .h{--col:#5d8cff}#vsChart .v{--col:#e0525e}
+#vsChart .n{font-weight:700;font-size:9cqw;color:#fff}
+#vsChart .lab{font-weight:700;font-size:4.4cqw;color:#fff;background:rgba(43,33,64,.85);border-radius:2cqw;padding:1cqw 4cqw}
+#vsMsg{font-weight:700;font-size:5.6cqw;padding:0 8cqw;color:#fff;text-align:center}
+#vsScr.win #vsMsg{color:#8fb0ff}#vsScr.lose #vsMsg{color:#ff8f98}
+.plate{background:rgba(43,33,64,.85);color:#fff;font-weight:700;font-size:4.6cqw;border-radius:2.6cqw;padding:2cqw 6cqw}
+.bigh{font-size:9cqw;letter-spacing:1cqw}
+.bigh .lost{filter:grayscale(1) brightness(.2)}
+.bigh .breaking{animation:brk 1s forwards}
+@keyframes brk{0%{transform:scale(1)}40%{transform:scale(1.5)}100%{filter:grayscale(1) brightness(.2);transform:scale(1)}}
+
+/* risultato */
+#result{justify-content:flex-start;padding-top:6cqw;gap:2.4cqw;overflow-y:auto}
+.panel{background:var(--card);color:var(--ink);border-radius:3cqw;padding:3cqw;width:92cqw;text-align:left}
+.panel h3{font-size:3.8cqw;margin-bottom:1cqw}
+.panel p{font-size:3cqw;line-height:1.35}
+#grid{display:grid;grid-template-columns:repeat(20,1fr);gap:.6cqw;margin:1.6cqw 0}
+#grid i{aspect-ratio:1;border-radius:.5cqw;background:#e4ddd0}
+#grid i.w{background:var(--blue)}
+#grid i.l{background:var(--red)}
+.legend{display:flex;gap:3cqw;font-size:2.6cqw;margin-bottom:1cqw}
+.legend span::before{content:'';display:inline-block;width:2.4cqw;height:2.4cqw;border-radius:.4cqw;margin-right:.8cqw;vertical-align:-.3cqw;background:var(--blue)}
+.legend span.l::before{background:var(--red)}
+.pct{font-size:5.4cqw;font-weight:700;line-height:1.1}
+.lessons{list-style:none}
+.lessons li{font-size:3cqw;line-height:1.35;padding:1.2cqw 0;border-top:.2cqw dashed #d8cdb8}
+.lessons li:first-child{border-top:none}
+#hist{width:100%;font-size:2.9cqw;border-collapse:collapse;margin-top:1cqw}
+#hist td,#hist th{padding:.8cqw;border-bottom:.2cqw solid #e4ddd0;text-align:left}
+#hist td:last-child,#hist th:last-child{text-align:right}
+
+/* magie */
+#spellbar{position:absolute;left:50%;bottom:12cqw;transform:translateX(-50%);z-index:25;display:none;align-items:center;gap:1.4cqw;background:rgba(43,33,64,.82);border-radius:3cqw;padding:1cqw 1.6cqw}
+#spellbar.on{display:flex}
+#spellbar .sl{color:#fff;font-size:2.5cqw;font-weight:600;max-width:34cqw;line-height:1.1}
+#spellbar button{position:relative;pointer-events:auto;cursor:pointer;border:none;background:none;width:10cqw;height:10cqw;padding:0}
+#spellbar button svg{width:100%;height:100%;filter:drop-shadow(0 .6cqw 0 rgba(0,0,0,.35))}
+#spellbar button:active{transform:translateY(.5cqw)}
+#spellbar button b{position:absolute;right:-1cqw;top:-1cqw;background:var(--gold);color:var(--ink);font-size:2.4cqw;border-radius:9cqw;padding:0 1.2cqw}
+#spellFx{position:absolute;inset:0;z-index:24;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2cqw;pointer-events:none;opacity:0;background:radial-gradient(circle,color-mix(in srgb,var(--sc,#fff) 45%,transparent),transparent 65%)}
+#spellFx div{font-size:4.4cqw;font-weight:700;color:#fff;-webkit-text-stroke:.5cqw var(--ink);paint-order:stroke;max-width:84cqw;text-align:center}
+#spellFx.on{animation:spfx 1.6s forwards}
+@keyframes spfx{0%{opacity:0;transform:scale(.7)}15%{opacity:1;transform:scale(1)}75%{opacity:1}100%{opacity:0}}
+.dc.sp{background:linear-gradient(color-mix(in srgb,var(--sc) 30%,#fff),color-mix(in srgb,var(--sc) 70%,#fff));box-shadow:0 1cqw 0 color-mix(in srgb,var(--sc) 70%,#000),0 2cqw 2.4cqw rgba(0,0,0,.35)}
+.dc.sp .pic{align-items:center}
+.dc .spd{font-size:1.9cqw;line-height:1.15;padding:0 1.2cqw 1.2cqw;text-align:left;background:rgba(0,0,0,.06);width:100%}
+#diff,#acts{display:flex;gap:1.4cqw;flex-wrap:wrap;justify-content:center}
+#diff button,#acts button{pointer-events:auto;cursor:pointer;font-family:inherit;font-weight:700;font-size:3.2cqw;border:none;border-radius:2cqw;padding:1.4cqw 3.4cqw;background:rgba(255,255,255,.18);color:#fff;min-height:8cqw}
+#acts button:disabled{opacity:.45;cursor:default}
+#diff button.on,#acts button.on{background:var(--gold);color:var(--ink)}
+#end{justify-content:space-between;padding:10cqw 4cqw 6cqw;background:#241a38 center/cover no-repeat;overflow:hidden}
+#end h1{font-size:13cqw;animation:endIn .7s cubic-bezier(.2,1.6,.4,1) both}
+#end.win h1{color:#ffd977}
+#end.lose h1{color:#d9c2ff;-webkit-text-stroke-color:#1b1030}
+#endHead{background:radial-gradient(ellipse at center,rgba(20,12,36,.55),rgba(20,12,36,0) 70%);padding:3cqw 6cqw;border-radius:6cqw}
+#endHead .sub{font-weight:600;text-shadow:0 .3cqw .8cqw rgba(0,0,0,.8)}
+#endBtns{display:flex;gap:2.4cqw;flex-wrap:wrap;justify-content:center;animation:endIn .6s .5s both}
+#endPanels{display:none;position:absolute;inset:0;background:rgba(36,26,56,.9);overflow-y:auto;padding:6cqw 4cqw;flex-direction:column;align-items:center;gap:3cqw}
+#endPanels.on{display:flex}
+@keyframes endIn{from{opacity:0;transform:scale(.6) translateY(4cqw)}to{opacity:1;transform:none}}
+.dc.stat{background:linear-gradient(#b9fff0,#3fcfb4);box-shadow:0 1cqw 0 #1f8f7a,0 2cqw 2.4cqw rgba(0,0,0,.35)}
+.dc .lab small{display:block;font-size:2.3cqw;font-weight:600;margin-top:.4cqw}
+.dc.stat .big{font-size:5.6cqw;top:30%}
+.dc.stat .lab{min-height:7cqw;padding:.8cqw .8cqw 1cqw;flex-direction:column}
+.dc.up .spd{background:rgba(255,255,255,.35)}
+#hint{display:none;font-size:2.8cqw;font-weight:600;color:#fff;background:rgba(63,179,54,.9);border-radius:2cqw;padding:.8cqw 2.4cqw;max-width:86cqw;text-align:center}
+#hint.on{display:block}
+.dc.sugg{outline:1cqw solid #8ef06a;box-shadow:0 0 0 1.6cqw rgba(142,240,106,.35),0 1cqw 0 #b89c6a;animation:sg 1s infinite alternate}
+@keyframes sg{to{transform:translateY(-1.4cqw)}}
+.dc.add2{background:linear-gradient(#fff3dc,#ffe08a);box-shadow:0 1cqw 0 #c99a2a,0 2cqw 2.4cqw rgba(0,0,0,.35)}
+.dc .spd{font-size:1.9cqw;line-height:1.15;padding:0 1.2cqw 1.2cqw;text-align:left;background:rgba(0,0,0,.06);width:100%}
+#banner.blue{background:linear-gradient(#5d8cff,#3a5fd0)}
+.dc .lab{flex-direction:column}
+#title{justify-content:flex-start;overflow-y:auto;padding-top:7cqw;padding-bottom:6cqw}
+#title h1{font-size:9cqw}
+#aud{position:absolute;right:2cqw;top:13cqw;z-index:45;pointer-events:auto;cursor:pointer;border:none;font-family:inherit;font-weight:700;font-size:3.6cqw;color:#fff;background:rgba(43,33,64,.8);border-radius:50%;width:7.5cqw;height:7.5cqw;display:flex;align-items:center;justify-content:center}
+#aud.off{opacity:.6}
+#profile{margin:1.4cqw 9cqw 0;font-size:3cqw;background:rgba(0,0,0,.25);border-radius:2cqw;padding:1cqw 3cqw;line-height:1.3}
+#profile small{font-size:2.5cqw;opacity:.85}
+.cc .prog{position:absolute;left:8%;right:8%;bottom:5.6cqw;height:1.1cqw;border-radius:1cqw;background:rgba(43,33,64,.5);overflow:hidden;display:block}
+.cc .prog i{display:block;height:100%;background:#8ef06a}
+.cc .prog.max{background:#ffd977}
+.cc.locked{filter:grayscale(1) brightness(.75)}
+#rewards{display:flex;flex-direction:column;gap:1cqw;align-items:center;animation:endIn .6s .3s both}
+#rewards .rw{background:rgba(36,26,56,.82);color:#fff;border-radius:2cqw;padding:1cqw 3cqw;font-size:3cqw;font-weight:600;text-align:center}
+#rewards .rw.up{background:rgba(31,143,122,.9)}
+#rewards .rw.big{background:linear-gradient(#ffd977,#f4a92a);color:#2b2140;font-size:3.4cqw}
+#nameIn{font-family:inherit;font-size:16px;font-size:max(16px,4.4cqw);padding:2cqw 3cqw;border-radius:2.4cqw;border:.6cqw solid #ffd977;width:74cqw;margin-top:4cqw;text-align:center;color:#fff;background:rgba(20,14,36,.75);caret-color:#ffd977}
+#nameIn::placeholder{color:rgba(255,255,255,.55)}
+#nameOv,#board,#resetOv{z-index:50}
+#boardList{width:100%;border-collapse:collapse;font-size:2.9cqw}
+#boardList th,#boardList td{padding:1cqw .8cqw;border-bottom:.2cqw solid #e4ddd0;text-align:left}
+#boardList td:nth-child(4),#boardList th:nth-child(4),#boardList td:nth-child(1){text-align:right}
+#boardList tr.me td{background:#ffe9a0;font-weight:700}
+.lnk{pointer-events:auto;cursor:pointer;border:none;background:none;color:#ffd977;font-family:inherit;font-size:2.7cqw;text-decoration:underline;padding:.6cqw}
+#intro{background:var(--bg) center/cover no-repeat;justify-content:flex-start;padding:6cqw 4cqw;z-index:35}
+#intro .inCard{background:rgba(36,26,56,.86);border-radius:4cqw;padding:4cqw;display:flex;flex-direction:column;align-items:center;gap:1.4cqw;max-height:100%;overflow-y:auto;box-shadow:0 2cqw 6cqw rgba(0,0,0,.5)}
+#intro h2{font-size:7cqw}
+#intro .inTema{display:inline-block;margin-top:1cqw;background:var(--gold);color:var(--ink);font-weight:700;font-size:3cqw;border-radius:9cqw;padding:.6cqw 3cqw}
+#intro .row{display:flex;flex-wrap:wrap;justify-content:center;gap:1.4cqw}
+#intro .mini{width:12cqw;height:12cqw;border-radius:2.4cqw;background:rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center;border:.5cqw solid #5d8cff}
+#intro .mini.v{border-color:#f26a74}#intro .mini.boss{width:16cqw;height:16cqw;border-color:var(--gold)}
+#intro .mini img{max-width:90%;max-height:90%;object-fit:contain}
+#inChamp{display:flex;gap:3cqw;align-items:flex-start;text-align:left;background:rgba(255,217,119,.12);border:.5cqw solid var(--gold);border-radius:3cqw;padding:2.4cqw}
+#inChamp img{width:20cqw;flex:none}
+#inChamp b{color:var(--gold);font-size:4cqw}#inChamp span{font-size:3cqw;opacity:.8}
+#intro #inChamp p{font-size:3cqw;margin:1cqw 0 0}#intro #inChamp .inPow{color:#ffd977}
+.dc.champ{background:linear-gradient(#fff2c2,#f4b93a);box-shadow:0 1cqw 0 #a8730c,0 0 4cqw #ffd977,0 2cqw 2.4cqw rgba(0,0,0,.35)}
+#intro p{font-size:3.3cqw;line-height:1.45;text-align:left;margin:1.6cqw 0}
+#finale{z-index:60;background:radial-gradient(ellipse at 50% 30%,#3b2a86,#120b24 75%);justify-content:space-between;padding:8cqw 3cqw 6cqw;overflow:hidden}
+#finCv{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#finale .finTop,#finHeroes,.finBtns{position:relative;z-index:2}
+#finale h1{font-size:10cqw;animation:endIn .8s cubic-bezier(.2,1.6,.4,1) both}
+#finale .cup{width:24cqw;animation:cup 1.6s ease-in-out infinite alternate}
+@keyframes cup{from{transform:rotate(-6deg) scale(1)}to{transform:rotate(6deg) scale(1.08)}}
+.finName{font-size:5.4cqw;font-weight:700;color:#fff;margin-top:2cqw}
+#finHeroes{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;gap:.5cqw;max-width:96cqw}
+#finHeroes img{width:15cqw;animation:dance .7s ease-in-out infinite alternate;filter:drop-shadow(0 1cqw .6cqw rgba(0,0,0,.45))}
+@keyframes dance{from{transform:translateY(0) rotate(calc(var(--r) * -1))}to{transform:translateY(-4cqw) rotate(var(--r))}}
+.finBtns{display:flex;gap:3cqw}
+.dc{aspect-ratio:auto;height:51cqw}
+.dc .pic{flex:0 0 16cqw;min-height:0;margin-top:3.6cqw}
+.dc .pic img{max-width:none}
+.dc.sp .pic img{position:static!important;height:92%;width:auto!important}
+.dc .spd{flex:1;padding-top:.8cqw}
+#gloss{z-index:55;justify-content:flex-start;padding:6cqw 4cqw;background:radial-gradient(ellipse at 50% 20%,#3b2a86,#140c2a 80%)}
+#gloss .glossBody{width:100%;flex:1;overflow-y:auto;margin:3cqw 0;text-align:left}
+#gloss details{background:rgba(255,255,255,.08);border-radius:2.6cqw;margin-bottom:2cqw;padding:2cqw 3cqw}
+#gloss summary{font-weight:700;font-size:4cqw;color:var(--gold);cursor:pointer}
+#gloss p{font-size:3.2cqw;line-height:1.45;margin-top:1.6cqw}
+#gloss p b{color:#fff}
+</style>
+</head>
+<body>
+<div id="app">
+<div id="arena">
+  <canvas id="cv"></canvas>
+  <div id="hud">
+    <div class="side h"><span>Tu</span><span class="hearts" id="hH"></span></div>
+    <div class="vs">VS</div>
+    <div class="side v"><span>Cattivi</span><span class="hearts" id="hV"></span></div>
+  </div>
+  <div id="rnd">Round 1</div>
+  <button id="aud"></button>
+  <div id="banner"></div>
+
+  <div id="draft">
+    <div id="cards"></div>
+    <div id="prog"></div>
+    <div id="hint"></div>
+  </div>
+  <div id="count"></div>
+  <div id="fightTxt">COMBATTI!</div>
+  <div id="clock">0 s</div>
+  <div id="spellbar"></div>
+  <div id="spellFx"></div>
+  <div id="speed"><button data-s="0">❚❚</button><button data-s="1" class="on">×1</button><button data-s="2">×2</button><button data-s="4">×4</button></div>
+
+  <div class="ov on" id="title">
+    <h1>Stat Siege</h1>
+    <div class="sub">L'assedio degli errori statistici</div>
+    <div class="rules">
+      <p><b>Il mazzo.</b> Scegli 4 eroi della statistica: le carte del draft escono solo da quelli.</p>
+      <p><b>Il draft.</b> A turno, tu e i cattivi scegliete una carta tra tre. "+3 Arcieri" aggiunge unità, base o già potenziate. "UP" dà +25% alle unità base, "UP★" sblocca un potenziamento statistico per quelle già potenziate, "×2" raddoppia. L'esercito resta da un round all'altro.</p>
+      <p><b>I turni.</b> Al primo round un sorteggio decide chi comincia, poi comincia chi ha perso il round precedente.</p>
+      <p><b>Lo scontro.</b> Gli eserciti combattono da soli. Ogni colpo è un'estrazione da una distribuzione. Le magie (Bootstrap, Randomizzazione, Shrinkage) le lanci tu.</p>
+      <p><b>Vite e atti.</b> 4 vite a testa. Quattro atti: la Biblioteca, il Casinò, la Serra e la Piattaforma. Ognuno si sblocca vincendo il precedente e porta nuovi eroi.</p>
+      <p><b>La carriera.</b> Ogni partita ti dà coppe e un forziere di carte. Le carte fanno salire di livello i tuoi eroi in modo permanente, e con le coppe si sbloccano Pearson, Fisher, Bayes e Neyman.</p>
+      <p><b>La fortuna.</b> Dopo ogni round lo scontro viene rigiocato 100 volte, per vedere quanto ha contato il caso. A Facile, se sei indietro di 2 punti, il gioco ti suggerisce la carta.</p>
+    </div>
+    <button class="btn or" id="bStart">Gioca</button>
+    <div style="display:flex;gap:2.4cqw;margin-top:2.4cqw"><button class="btn small" id="bGloss0">Come funziona</button><button class="btn small" id="bBoard0">Classifica</button></div>
+  </div>
+
+  <div class="ov" id="deck">
+    <h2>Il tuo mazzo</h2>
+    <div id="profile"></div>
+    <div class="sub" id="deckSub">Tocca un eroe per leggere la sua carta e metterlo nel mazzo.</div>
+    <div id="deckTop"></div>
+    <div id="coll"></div>
+    <div class="sub" style="margin-top:2.4cqw">Il mazzo dei cattivi per questa partita</div>
+    <div id="vdeck" style="margin:1.6cqw 0 3cqw"></div>
+    <div class="sub" style="margin-bottom:1.4cqw">Dove si combatte?</div>
+    <div id="acts"><button data-a="1" class="on">Atto I</button><button data-a="2">Atto II</button><button data-a="3">Atto III</button><button data-a="4">Atto IV</button></div>
+    <div class="sub" id="actNote" style="font-size:2.7cqw;margin-top:1cqw"></div>
+    <div class="sub" style="margin:2cqw 0 1.4cqw">Quanto sono furbi i cattivi?</div>
+    <div id="diff"><button data-d="facile">Facile</button><button data-d="normale" class="on">Normale</button><button data-d="difficile">Difficile</button></div>
+    <div class="sub" id="diffNote" style="font-size:2.7cqw;margin:1cqw 0 3cqw;max-width:84cqw"></div>
+    <button class="btn" id="bPlay" disabled>Battaglia</button>
+    <div id="detail"></div>
+  </div>
+
+  <div class="ov" id="nameOv">
+    <h2>Come ti chiami?</h2>
+    <div class="sub">Il nome comparirà nella classifica, accanto alle coppe che guadagni.</div>
+    <input id="nameIn" maxlength="18" autocomplete="off" placeholder="Il tuo nome da statistico">
+    <div class="sub" id="nameErr" style="color:#ffb3b3;min-height:4cqw"></div>
+    <button class="btn" id="bName">Conferma</button>
+    <button class="btn small" id="bAnon" style="margin-top:3cqw">Gioca in anonimo</button>
+    <div class="sub" style="font-size:2.7cqw;max-width:80cqw;margin-top:1.4cqw">In anonimo coppe e carte si salvano lo stesso, ma il tuo nome e il tuo punteggio non compaiono nella classifica. Puoi cambiare idea quando vuoi dalla schermata del mazzo.</div>
+  </div>
+  <div class="ov" id="gloss">
+    <h2>Come funziona</h2>
+    <div class="glossBody">
+      <details open><summary>Il gioco in breve</summary>
+        <p><b>Il mazzo.</b> Prima di giocare scegli 4 eroi. Durante il draft ti verranno offerte solo carte di quei 4 tipi.</p>
+        <p><b>Il draft.</b> In ogni round tu e i cattivi fate tre scelte a testa, alternandovi. Ogni volta si sceglie una carta tra tre. L'esercito si accumula da un round all'altro.</p>
+        <p><b>I turni.</b> Al primo round un sorteggio decide chi sceglie per primo. Dal secondo round in poi sceglie per primo chi ha perso il round precedente.</p>
+        <p><b>Lo scontro.</b> Dopo il draft gli eserciti combattono da soli. Tu puoi solo lanciare le magie che hai raccolto e cambiare la velocità.</p>
+        <p><b>Vite e atti.</b> Ognuno ha 4 vite e chi perde un round ne perde una. Vince la partita chi toglie tutte le vite all'altro. Gli atti sono quattro: la Biblioteca, il Casinò, la Serra e la Piattaforma. Ognuno si sblocca vincendo quello prima e porta eroi e cattivi nuovi.</p>
+        <p><b>Le linee.</b> Ogni tipo di personaggio ha un posto fisso: prima linea, linea mediana o retrovie. Lo tiene per tutta la partita, anche quando arrivano rinforzi.</p>
+      </details>
+      <details><summary>Le carte</summary>
+        <p><b>+k unità.</b> Aggiunge k unità di quel tipo. Possono arrivare al livello base oppure già al livello 2.</p>
+        <p><b>UP.</b> Porta le unità base al livello 2, con il 25% in più di salute e di danno.</p>
+        <p><b>UP★.</b> Porta al livello 3 solo le unità che sono già al livello 2, e sblocca un potenziamento legato al metodo statistico, scritto sulla carta.</p>
+        <p><b>×2.</b> Raddoppia le unità di quel tipo.</p>
+        <p><b>Magie.</b> Bootstrap, Randomizzazione e Shrinkage compaiono dal secondo round. Si lanciano durante lo scontro, quando vuoi tu.</p>
+        <p><b>Il campione.</b> Quando ti resta una sola vita, tra le carte compare il campione dell'atto: Nightingale, Gosset, Snow o Lovelace. Si può prendere una volta per partita.</p>
+        <p><b>Il boss.</b> Quando ai cattivi resta una sola vita, alla loro prima scelta entra il boss dell'atto.</p>
+      </details>
+      <details><summary>La carriera</summary>
+        <p><b>Coppe.</b> Una partita vinta vale 20 coppe a Facile, 30 a Normale e 40 a Difficile. Una partita persa ne toglie 10.</p>
+        <p><b>Forziere.</b> Dopo una vittoria ricevi 3 carte, dopo una sconfitta 1. Ogni carta dà da 2 a 5 copie di un eroe a caso tra quelli sbloccati.</p>
+        <p><b>Livello delle carte.</b> Con le copie un eroe sale di livello in modo permanente: servono 4 copie per il livello 2, 10 per il 3, 20 per il 4 e 40 per il 5. Ogni livello aggiunge il 4% di salute e di danno.</p>
+        <p><b>Eroi da sbloccare.</b> Pearson si sblocca a 200 coppe, Fisher a 300, Bayes a 400, Neyman a 500. Gli eroi degli atti si sbloccano raggiungendo l'atto.</p>
+        <p><b>Gradi.</b> Matricola da 0 coppe, Studente da 50, Laureando da 150, Dottorando da 250, Ricercatore da 500, Professore da 2000.</p>
+        <p><b>Difficoltà.</b> I cattivi hanno salute e danni moltiplicati per 1,15 a Facile, 1,25 a Normale e 1,3 a Difficile. A Facile scelgono le carte a caso, a Normale ragionano metà delle volte, a Difficile sempre. Negli atti più avanzati il moltiplicatore scende un po', perché i cattivi hanno già abilità più forti.</p>
+      </details>
+      <details><summary>Come si simula uno scontro</summary>
+        <p><b>Il tempo.</b> Lo scontro avanza a piccoli passi: 1/30 di secondo in quello che guardi, 1/15 nelle repliche. A ogni passo ogni unità cerca il nemico più vicino (ci ripensa ogni 0,3–0,5 secondi), si avvicina e, quando è a tiro, colpisce. Tra un colpo e l'altro c'è un tempo di ricarica, variato ogni volta del ±10%.</p>
+        <p><b>Il danno.</b> Ogni colpo è un'estrazione dalla distribuzione scritta sulla scheda del personaggio. Il valore viene poi moltiplicato per il livello dell'unità e per la forma della giornata, e corretto dalle abilità in campo.</p>
+        <p><b>La fine.</b> Lo scontro finisce quando uno schieramento non ha più unità. Se dopo 60 secondi sono ancora vivi entrambi, vince ai punti chi ha conservato la quota più alta della salute iniziale.</p>
+        <p><b>La forma della giornata.</b> All'inizio di ogni scontro ogni schieramento riceve un fattore comune a tutte le sue unità, estratto da una lognormale: e elevato a una normale con media 0 e deviazione standard 0,2. Di solito sta tra 0,7 e 1,5. Poiché vale per tutte le unità insieme, non si compensa aumentando il numero di unità.</p>
+        <p><b>Il bilanciamento.</b> Ogni cattivo, campione e boss ha un moltiplicatore di salute e danno. I valori sono stati calibrati con migliaia di scontri simulati contro mazzi di eroi scelti a caso, in modo che carte diverse abbiano una forza paragonabile.</p>
+      </details>
+      <details><summary>Da quali distribuzioni si estrae</summary>
+        <p><b>I numeri casuali.</b> Le repliche usano Mulberry32, un generatore pseudo-casuale a 32 bit con seme. Lo stesso seme dà sempre la stessa sequenza, quindi ogni replica è riproducibile. Lo scontro che guardi usa il generatore del browser.</p>
+        <p><b>Normale.</b> Si ottiene con il metodo di Box–Muller: da due uniformi u₁ e u₂ si calcola z = √(−2 ln u₁) · cos(2π u₂), che è una normale standard, e poi la si porta alla media e alla deviazione standard volute. La maggior parte dei colpi segue una normale, per esempio 6 ± 2 per i cavalieri dell'Estrazione Casuale.</p>
+        <p><b>Media campionaria.</b> Gli arcieri colpiscono con una normale di media 4 e deviazione standard 4/√n, dove n è il numero di arcieri in campo.</p>
+        <p><b>Cauchy.</b> I Diavoletti usano il metodo dell'inversione: 3 + 1,5 · tan(π(u − 0,5)), con u uniforme. Si prende il valore assoluto e lo si tronca a 40, altrimenti un singolo colpo potrebbe essere enorme. La coda pesante resta: ogni tanto arriva un colpo molto più forte degli altri.</p>
+        <p><b>Chi-quadrato.</b> Pearson somma i quadrati di 3 normali standard (4 al livello 3) e raddoppia il risultato. Ne viene un chi-quadrato: mai negativo, con la coda a destra.</p>
+        <p><b>Foresta Casuale.</b> Ogni colpo è la media di 7 estrazioni normali (15 al livello 3), ognuna con media 6 e deviazione standard 5, troncate a zero. Mediare tante estrazioni riduce la variabilità.</p>
+        <p><b>Lognormale.</b> Oltre che per la forma della giornata, si usa per i tre clan dello Sciame: ogni clan riceve un fattore e elevato a una normale con deviazione standard 0,5. Gli Effetti casuali annullano questa differenza.</p>
+        <p><b>Uniforme.</b> Decide le schivate (per esempio il 40% del Senno di Poi), i piccoli scarti nelle posizioni iniziali e i tempi di ricarica.</p>
+      </details>
+      <details><summary>Quanto ha contato il caso</summary>
+        <p>Dopo ogni round lo stesso scontro viene rigiocato 100 volte. Gli eserciti sono gli stessi, e anche le magie, lanciate negli stessi istanti. Cambia solo il seme del generatore.</p>
+        <p>La quota di repliche vinte stima la probabilità p di vincere quello scontro. Il ± è il margine d'errore al 95%: 1,96 · √(p(1 − p)/100). Se hai vinto con una probabilità stimata bassa, sei stato fortunato. Se hai perso con una probabilità alta, sei stato sfortunato.</p>
+      </details>
+      <details><summary>Come potevi vincere</summary>
+        <p>A fine partita si riprende l'ultimo round perso e si cambia una scelta alla volta tra quelle che ti erano state davvero offerte. Ogni alternativa viene provata in 10 repliche, e le tre migliori vengono rigiocate 100 volte.</p>
+        <p>Se nessuna arriva al 50% di vittorie, si prova a sostituire uno degli eroi del mazzo con un altro. Anche qui si fanno 10 repliche per ogni scambio, e le tre migliori vengono rigiocate 100 volte.</p>
+      </details>
+      <details><summary>Come sceglie l'avversario</summary>
+        <p>Quando ragiona, l'avversario prova ciascuna delle tre carte in 8 scontri simulati contro il tuo esercito di quel momento, e tiene quella con cui vince più spesso. A Facile, quando sei indietro di 2 vite o più, il gioco ti suggerisce la carta migliore: ne prova ognuna in 10 scontri simulati.</p>
+      </details>
+    </div>
+    <button class="btn" id="bGlossX">Chiudi</button>
+  </div>
+  <div class="ov" id="board">
+    <h2>Classifica</h2>
+    <div class="sub" id="boardNote"></div>
+    <div class="sub" style="font-size:3cqw;opacity:.85">Il grado dipende dalle coppe: Matricola da 0, Studente da 50, Laureando da 150, Dottorando da 250, Ricercatore da 500, Professore da 2000.</div>
+    <div class="panel" style="margin:3cqw 0;max-height:120cqw;overflow-y:auto"><table id="boardList"></table></div>
+    <button class="btn" id="bBoardX">Chiudi</button>
+  </div>
+  <div class="ov" id="resetOv">
+    <h2>Ricominciare da zero?</h2>
+    <div class="sub" style="max-width:80cqw">Coppe, carte, livelli e atti sbloccati tornano all'inizio: resta sbloccato solo l'Atto I. Il nome resta lo stesso. Non si può annullare.</div>
+    <div style="display:flex;gap:3cqw;margin-top:5cqw"><button class="btn or" id="bResetYes">Sì, ricomincio</button><button class="btn small" id="bResetNo">No</button></div>
+  </div>
+  <div class="ov" id="intro">
+    <div class="inCard">
+      <div class="inHead"><div class="label">Si apre il sipario su</div><h2 id="inAct"></h2><div class="inTema" id="inTema"></div></div>
+      <p id="inTesto"></p>
+      <div class="label">I cattivi di questa partita e il boss, <span id="inBossN"></span></div>
+      <div class="row" id="inVill"></div>
+      <div class="label" style="margin-top:2cqw">Eroi che qui fanno la differenza</div>
+      <div class="row" id="inEroi"></div>
+      <div class="label" style="margin-top:2cqw">Il tuo campione: arriva quando ti resta una sola vita, una volta per partita</div>
+      <div id="inChamp"></div>
+      <button class="btn" id="bIntro" style="margin-top:3cqw">Che lo scontro abbia inizio</button>
+    </div>
+  </div>
+  <div class="ov" id="finale">
+    <canvas id="finCv"></canvas>
+    <div class="finTop">
+      <svg viewBox="0 0 100 100" class="cup"><path d="M28 14h44v18c0 16-10 26-22 26S28 48 28 32z" fill="#ffd977" stroke="#2b2140" stroke-width="4"/><path d="M28 20H14c0 14 8 20 16 20M72 20h14c0 14-8 20-16 20" fill="none" stroke="#2b2140" stroke-width="4"/><rect x="44" y="58" width="12" height="14" fill="#f4a92a" stroke="#2b2140" stroke-width="4"/><rect x="30" y="72" width="40" height="12" rx="3" fill="#ffd977" stroke="#2b2140" stroke-width="4"/></svg>
+      <h1>CAMPIONI<br>DELLA STATISTICA!</h1>
+      <div class="finName" id="finName"></div>
+      <div class="sub" id="finStats"></div>
+      <div class="sub" style="max-width:82cqw">Hai battuto tutti e quattro gli atti: la Biblioteca, il Casinò, la Serra e la Piattaforma.</div>
+    </div>
+    <div id="finHeroes"></div>
+    <div class="finBtns"><button class="btn or" id="bFinRecap">Riepilogo</button><button class="btn" id="bFinNew">Nuova partita</button></div>
+  </div>
+  <div class="ov" id="vsScr">
+    <div id="vsMsg">Vite rimaste</div>
+    <div id="vsChart">
+      <div class="c"><div class="n" id="vsNH"></div><div class="bar h" id="vsBarH"></div></div>
+      <div class="c"><div class="n" id="vsNV"></div><div class="bar v" id="vsBarV"></div></div>
+    </div>
+    <div style="display:flex;gap:10cqw"><div style="width:22cqw;text-align:center;font-weight:700;color:#8fb0ff;font-size:4.6cqw">Tu</div><div style="width:22cqw;text-align:center;font-weight:700;color:#ff8f98;font-size:4.6cqw">Cattivi</div></div>
+  </div>
+
+  <div class="ov" id="result">
+    <h2 id="rTitle"></h2>
+    <div class="panel">
+      <h3>Quanto ha contato il caso?</h3>
+      <p id="luckIntro"></p>
+      <div id="grid"></div>
+      <div class="legend"><span>vince il tuo esercito</span><span class="l">vincono i cattivi</span></div>
+      <div class="pct" id="luckPct"></div>
+      <p id="luckTxt"></p>
+    </div>
+    <div class="panel">
+      <h3>Cosa è successo in campo</h3>
+      <ul class="lessons" id="lessons"></ul>
+    </div>
+    <button class="btn" id="bNext" disabled>Continua</button>
+  </div>
+
+  <div class="ov" id="end">
+    <div id="endHead">
+      <h1 id="eTitle"></h1>
+      <div class="sub" id="eSub"></div>
+    </div>
+    <div id="rewards"></div>
+    <div id="endBtns">
+      <button class="btn or" id="bRecap">Riepilogo e consigli</button>
+      <button class="btn" id="bAgain">Nuova partita</button>
+      <button class="btn small" id="bBoard2">Classifica</button>
+    </div>
+    <div id="endPanels">
+      <div class="panel">
+        <h3>I tuoi round</h3>
+        <table id="hist"></table>
+        <p id="eNote" style="margin-top:1.4cqw"></p>
+      </div>
+      <div class="panel" id="advice"></div>
+      <button class="btn" id="bAgain2">Nuova partita</button>
+    </div>
+  </div>
+</div>
+<footer>Created by Giovanni Boscaino</footer>
+</div>
+<script>
+{
+// ===== Suoni: tutti sintetizzati con Web Audio, nessun file =====
+const Sfx = (() => {
+  let ac = null, master = null, musicGain = null, mode = 'all'; // all | sfx | off
+  try { mode = localStorage.getItem('scontro-audio') || 'all'; } catch (e) {}
+  const last = {};
+  let budget = 0, budgetT = 0;
+  function init() {
+    if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+    try {
+      ac = new (window.AudioContext || window.webkitAudioContext)();
+      master = ac.createGain(); master.gain.value = 0.55; master.connect(ac.destination);
+      musicGain = ac.createGain(); musicGain.gain.value = 0.0; musicGain.connect(master);
+      noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+      const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      applyMode();
+    } catch (e) { ac = null; }
+  }
+  let noiseBuf = null;
+  const on = () => ac && mode !== 'off';
+  // limita i suoni quando in campo ci sono decine di unità
+  function allow(key, gap) {
+    const t = performance.now();
+    if (t - budgetT > 100) { budget = 0; budgetT = t; }
+    if (budget > 9) return false;
+    if (last[key] && t - last[key] < gap) return false;
+    last[key] = t; budget++; return true;
+  }
+  function tone(f, dur, { type = 'sine', vol = 0.1, to = null, at = 0, attack = 0.005, dest = null } = {}) {
+    const t = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t);
+    if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(dest || master); o.start(t); o.stop(t + dur + 0.02);
+  }
+  function noise(dur, { vol = 0.08, freq = 1200, q = 1, type = 'bandpass', at = 0, to = null } = {}) {
+    const t = ac.currentTime + at, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    s.buffer = noiseBuf; f.type = type; f.frequency.setValueAtTime(freq, t); f.Q.value = q;
+    if (to) f.frequency.exponentialRampToValueAtTime(to, t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f); f.connect(g); g.connect(master); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.02);
+  }
+  const notes = (seq, { type = 'triangle', vol = 0.09, step = 0.09, dur = 0.16, at = 0 } = {}) => seq.forEach((f, i) => f && tone(f, dur, { type, vol, at: at + i * step }));
+  const jit = () => 0.94 + Math.random() * 0.12;
+
+  const S = {
+    click() { tone(700, 0.05, { type: 'square', vol: 0.04 }); },
+    pick() { notes([523, 784], { vol: 0.08, step: 0.07 }); },
+    up() { notes([523, 659, 784, 1047], { vol: 0.08, step: 0.06 }); noise(0.3, { vol: 0.02, freq: 6000, type: 'highpass', at: 0.2 }); },
+    up2() { notes([523, 659, 784, 1047, 1319], { vol: 0.09, step: 0.06, type: 'square' }); noise(0.5, { vol: 0.03, freq: 7000, type: 'highpass', at: 0.25 }); },
+    spellCard() { notes([659, 988, 1319], { type: 'sine', vol: 0.08, step: 0.07 }); },
+    popHero() { if (allow('pop', 45)) tone(420 * jit(), 0.09, { to: 900, vol: 0.05, type: 'sine' }); },
+    popVill() { if (allow('popv', 45)) tone(200 * jit(), 0.12, { to: 330, vol: 0.06, type: 'sawtooth' }); },
+    banner() { notes([880, 1175], { type: 'sine', vol: 0.06, step: 0.1, dur: 0.25 }); },
+    villBanner() { notes([392, 311], { type: 'sawtooth', vol: 0.04, step: 0.1, dur: 0.22 }); },
+    fight() {
+      noise(0.35, { vol: 0.12, freq: 120, type: 'lowpass' }); tone(80, 0.4, { to: 45, vol: 0.18, type: 'sine' });
+      [196, 247, 294].forEach(f => tone(f, 0.6, { type: 'sawtooth', vol: 0.03, at: 0.12, attack: 0.03 }));
+      [262, 330, 392].forEach(f => tone(f, 0.7, { type: 'sawtooth', vol: 0.035, at: 0.42, attack: 0.03 }));
+    },
+    swing() { if (allow('swing', 55)) noise(0.08, { vol: 0.05, freq: 2200 * jit(), q: 2, to: 900 }); },
+    shot(v) { if (allow(v ? 'shotv' : 'shot', 50)) tone((v ? 700 : 1300) * jit(), 0.07, { to: v ? 400 : 700, vol: 0.025, type: 'triangle' }); },
+    vial() { if (allow('vial', 120)) for (let i = 0; i < 4; i++) tone(1800 + Math.random() * 900, 0.05, { vol: 0.015, at: i * 0.03, type: 'sine' }); },
+    hit() { if (allow('hit', 45)) { noise(0.05, { vol: 0.05, freq: 700 * jit(), type: 'lowpass' }); tone(140 * jit(), 0.06, { vol: 0.04, type: 'sine' }); } },
+    crit() { if (allow('crit', 120)) { tone(880, 0.14, { to: 1760, vol: 0.06, type: 'square' }); noise(0.18, { vol: 0.06, freq: 3000 }); } },
+    parry() { if (allow('parry', 110)) { tone(1600 * jit(), 0.12, { vol: 0.035, type: 'square' }); tone(2400 * jit(), 0.09, { vol: 0.02, type: 'sine' }); } },
+    good() { if (allow('good', 150)) notes([988, 1319], { type: 'sine', vol: 0.035, step: 0.05, dur: 0.1 }); },
+    dieHero() { if (allow('dieh', 90)) tone(520 * jit(), 0.28, { to: 160, vol: 0.05, type: 'triangle' }); },
+    dieVill() { if (allow('diev', 90)) { tone(300 * jit(), 0.3, { to: 70, vol: 0.05, type: 'sawtooth' }); noise(0.15, { vol: 0.03, freq: 400, type: 'lowpass' }); } },
+    split() { tone(180, 0.25, { to: 90, vol: 0.08, type: 'square' }); noise(0.25, { vol: 0.06, freq: 300, type: 'lowpass' }); },
+    vanish() { if (allow('van', 200)) tone(900, 0.4, { to: 200, vol: 0.04, type: 'sine' }); },
+    spell(kind) {
+      const base = { bootstrap: [523, 659, 784, 1047, 1319], randomizza: [659, 523, 784, 587, 988, 1175], shrinkage: [1319, 1047, 784, 659, 523] }[kind] || [523, 784, 1047];
+      notes(base, { type: 'sine', vol: 0.09, step: 0.07, dur: 0.25 });
+      noise(0.9, { vol: 0.04, freq: 8000, type: 'highpass', at: 0.1 });
+      tone(130, 0.8, { vol: 0.06, type: 'triangle', attack: 0.1 });
+    },
+    heart() { tone(330, 0.5, { to: 90, vol: 0.09, type: 'square' }); noise(0.3, { vol: 0.07, freq: 500, type: 'lowpass', at: 0.15 }); },
+    roundWin() {
+      // piccola fanfara: salita, trillo e accordo finale
+      const m = [523, 659, 784, 0, 659, 784, 1047, 0, 988, 1047, 1175, 1319];
+      notes(m, { type: 'square', vol: 0.055, step: 0.085, dur: 0.12 });
+      [262, 392, 330, 523].forEach((f, i) => tone(f, 0.16, { type: 'triangle', vol: 0.09, at: i * 0.17 }));
+      [0, 0.34, 0.68].forEach(t => tone(110, 0.1, { to: 45, vol: 0.12, at: t }));
+      [0.17, 0.51, 0.85].forEach(t => noise(0.06, { vol: 0.05, freq: 2500, at: t }));
+      [1047, 1319, 1568].forEach(f => tone(f, 0.6, { type: 'square', vol: 0.035, at: 1.05, attack: 0.01 }));
+      tone(523, 0.7, { type: 'triangle', vol: 0.1, at: 1.05 });
+      noise(0.5, { vol: 0.03, freq: 7000, type: 'highpass', at: 1.05 });
+    },
+    roundLose() { notes([392, 330, 262], { vol: 0.07, step: 0.13, dur: 0.25, type: 'sine' }); },
+    tickW() { if (allow('tick', 18)) tone(1400, 0.025, { vol: 0.015, type: 'sine' }); },
+    tickL() { if (allow('tick', 18)) tone(500, 0.025, { vol: 0.015, type: 'sine' }); },
+    victory() {
+      const m = [523, 523, 523, 659, 0, 784, 659, 784, 1047];
+      notes(m, { type: 'square', vol: 0.06, step: 0.14, dur: 0.18 });
+      [262, 330, 392, 523].forEach(f => tone(f, 1.3, { type: 'triangle', vol: 0.05, at: 1.15, attack: 0.05 }));
+      noise(1.2, { vol: 0.03, freq: 7000, type: 'highpass', at: 1.15 });
+    },
+    defeat() {
+      notes([392, 370, 349, 330], { type: 'sawtooth', vol: 0.04, step: 0.32, dur: 0.45 });
+      tone(98, 1.6, { type: 'triangle', vol: 0.08, at: 1.2, attack: 0.05 });
+    },
+  };
+
+  // musica di sottofondo: un giro semplice, più calmo nel draft e più incalzante in battaglia
+  let musicTimer = null, musicMode = null, stepN = 0;
+  const PAT = {
+    draft: { bpm: 92, bass: [131, 0, 196, 0, 175, 0, 196, 0], arp: [523, 659, 784, 659, 587, 698, 784, 698], vol: 0.05 },
+    battle: { bpm: 132, bass: [110, 110, 0, 110, 131, 0, 98, 0], arp: [440, 523, 659, 523, 494, 587, 659, 587], vol: 0.045 },
+  };
+  function music(m) {
+    musicMode = m; clearInterval(musicTimer); musicTimer = null;
+    if (!ac || !m || mode !== 'all') return;
+    const p = PAT[m]; stepN = 0;
+    musicTimer = setInterval(() => {
+      if (!on() || mode !== 'all') return;
+      const i = stepN++ % 8, s = 60 / p.bpm / 2;
+      if (p.bass[i]) tone(p.bass[i], s * 1.8, { type: 'triangle', vol: p.vol * 1.4, dest: musicGain });
+      if (p.arp[i]) tone(p.arp[i], s * 0.9, { type: 'sine', vol: p.vol * 0.6, dest: musicGain });
+      if (m === 'battle' && i % 2 === 0) { const t = ac.currentTime, sN = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); sN.buffer = noiseBuf; f.type = 'highpass'; f.frequency.value = 6000; g.gain.setValueAtTime(p.vol * 0.4, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05); sN.connect(f); f.connect(g); g.connect(musicGain); sN.start(t); sN.stop(t + 0.06); }
+    }, 60000 / p.bpm / 2);
+  }
+  function applyMode() {
+    if (!ac) return;
+    master.gain.value = mode === 'off' ? 0 : 0.55;
+    musicGain.gain.value = mode === 'all' ? 1 : 0;
+    if (mode === 'all' && musicMode && !musicTimer) music(musicMode);
+  }
+  function cycle() {
+    mode = mode === 'all' ? 'sfx' : mode === 'sfx' ? 'off' : 'all';
+    try { localStorage.setItem('scontro-audio', mode); } catch (e) {}
+    init(); applyMode(); if (mode !== 'all') { clearInterval(musicTimer); musicTimer = null; }
+    return mode;
+  }
+  // inno originale della vittoria finale, in stile chiptune (melodia composta per il gioco)
+  const NOTE = n => { const m = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }; return 440 * Math.pow(2, (m[n[0]] + (+n.slice(1) - 4) * 12 - 9) / 12); };
+  // 16 battute a 150 bpm, in sedicesimi; 0 = pausa. Melodia saltellante in do maggiore
+  const MEL = ['C5',0,'E5','G5', 0,'G5','A5',0, 'G5',0,'E5','C5', 'D5',0,'E5',0,
+               'F5',0,'A5','C6', 0,'A5','G5',0, 'E5','G5',0,'E5', 'D5',0,0,0,
+               'C5',0,'E5','G5', 0,'G5','A5',0, 'C6',0,'B5','A5', 'G5',0,'E5',0,
+               'F5','E5','D5',0, 'G5',0,'B4','D5', 'C5',0,'G4',0, 'C5',0,0,0];
+  const BAS = ['C3', 'C3', 'F3', 'G3', 'C3', 'A2', 'F2', 'G2'];   // un basso ogni 8 sedicesimi
+  const ARP = [0, 12, 7, 12];
+  let anthT = null;
+  function anthem(on) {
+    clearInterval(anthT); anthT = null;
+    if (!on || !ac || mode === 'off') return;
+    clearInterval(musicTimer); musicTimer = null;
+    let i = 0; const st = 60 / 150 / 4;
+    anthT = setInterval(() => {
+      if (mode === 'off') return;
+      const k = i % 64, m = MEL[k], b = NOTE(BAS[Math.floor(k / 8)]);
+      if (m) { tone(NOTE(m), st * 1.6, { type: 'square', vol: 0.05 }); tone(NOTE(m) * 2, st, { type: 'triangle', vol: 0.014 }); }
+      tone(b * Math.pow(2, ARP[k % 4] / 12), st * 0.9, { type: 'triangle', vol: 0.08 });          // basso ad arpeggio che salta d'ottava
+      if (k % 8 === 0 || k % 8 === 3 || k % 8 === 6) tone(120, 0.1, { to: 40, vol: 0.13, type: 'sine' });   // cassa sincopata
+      if (k % 8 === 4) noise(0.1, { vol: 0.07, freq: 1900 });                                       // rullante sul 2 e sul 4
+      if (k % 2 === 1) noise(0.025, { vol: 0.02, freq: 9000, type: 'highpass' });                   // charleston
+      if (k % 16 === 12) [1, 1.26, 1.5].forEach(r => tone(b * 4 * r, st * 2, { type: 'square', vol: 0.018 }));   // stacchetto di accordo
+      i++;
+    }, st * 1000);
+  }
+  S.boom = () => { if (allow('boom', 300)) { noise(0.5, { vol: 0.08, freq: 300, type: 'lowpass', to: 80 }); noise(0.6, { vol: 0.03, freq: 6000, type: 'highpass', at: 0.08 }); } };
+  const play = (name, ...a) => { if (!on()) return; try { S[name](...a); } catch (e) {} };
+  return { init, play, music, cycle, anthem, mode: () => mode };
+})();
+
+// ===== Motore di battaglia a orde (partita visibile e simulazioni) =====
+const ARENA_H = 2576 / 1449;
+// forma della giornata: un effetto casuale comune a tutte le unità di uno schieramento (deviazione standard sul log)
+const FORM_SD = 0.2;
+const MAX_T = 60;
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function normal(rng, m, s) { let u = 0; while (u === 0) u = rng(); return m + s * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rng()); }
+const fmt = (x, d = 1) => x.toFixed(d).replace('.', ',');
+
+const DEF = {
+  // ---------- EROI ----------
+  estrazione: { up3: 'Campionamento stratificato', up3d: 'I colpi dei cavalieri diventano più regolari: la loro variabilità scende del 60%, e resta l\'immunità alla distorsione.', side: 'hero', name: 'Estrazione Casuale', full: 'Cavaliere dell\'Estrazione Casuale', count: 2,
+    hp: 40, dmg: '6 ± 2', spd: 0.1, range: 0.05, cd: 1.0, size: 0.075, kind: 'Corpo a corpo', line: 'Prima linea',
+    concept: 'Ogni unità ha la stessa probabilità di finire nel campione.',
+    ability: 'Finché c\'è almeno un cavaliere in campo, tutta la squadra è immune alla distorsione.',
+    roll: (u, c, f) => normal(c.rng, 6, 2 * f * (u.lvl >= 3 ? 0.4 : 1)) },
+  mediana: { up3: 'Soglia a 6', up3d: 'I colpi sugli alleati vicini vengono tagliati a 6 invece che a 8.', side: 'hero', name: 'Mediana', full: 'Guardiano della Mediana', count: 1,
+    hp: 95, dmg: '4 ± 1', spd: 0.06, range: 0.05, cd: 1.3, size: 0.09, kind: 'Corpo a corpo', line: 'Prima linea',
+    concept: 'Il valore centrale non si lascia trascinare dagli estremi.',
+    ability: 'Lui e gli alleati vicini non subiscono mai più di 8 danni in un colpo solo.',
+    roll: (u, c, f) => normal(c.rng, 4, 1 * f) },
+  media: { up3: 'Doppia osservazione', up3d: 'Ogni arciere conta come due osservazioni: la forbice 4 ± 4/√n si stringe più in fretta.', side: 'hero', name: 'Media Campionaria', full: 'Arcieri della Media', count: 3,
+    hp: 18, dmg: '4 ± 4/√n', spd: 0.08, range: 0.32, cd: 1.0, size: 0.062, kind: 'A distanza', line: 'Retrovia',
+    concept: 'L\'errore standard scende come 1/√n.',
+    ability: 'Ogni arciere è un\'osservazione. Con n arcieri in campo i colpi valgono 4 ± 4/√n: più arcieri, colpi più affidabili, non più forti.',
+    roll: (u, c, f) => { const n = Math.max(1, (c.count.hero.media || 1) + (c.count3.media || 0)); return normal(c.rng, 4, 4 / Math.sqrt(n) * f); } },
+  bonferroni: { up3: 'Correzione di Holm', up3d: 'La correzione contro il P-Hacker resta, ma i colpi di Bonferroni passano da 5 a 8: perde meno potenza.', side: 'hero', name: 'Bonferroni', full: 'Mago Bonferroni', count: 1,
+    hp: 30, dmg: '5 ± 1,5', spd: 0.07, range: 0.28, cd: 1.5, size: 0.07, kind: 'A distanza', line: 'Retrovia',
+    concept: 'Con 20 confronti, la soglia di significatività si divide per 20.',
+    ability: 'Finché è in campo, le fiale "significative" del P-Hacker valgono 20 volte meno.',
+    roll: (u, c, f) => normal(c.rng, u.lvl >= 3 ? 8 : 5, 1.5 * f) },
+  foresta: { up3: 'Quindici alberi', up3d: 'Votano 15 alberelli invece di 7: il colpo diventa 6 ± 1,3.', side: 'hero', name: 'Foresta Casuale', full: 'Giardiniere della Foresta Casuale', count: 1,
+    hp: 34, dmg: '6 ± 1,9', spd: 0.07, range: 0.26, cd: 1.4, size: 0.08, kind: 'A distanza', line: 'Retrovia',
+    concept: 'Tanti alberi deboli, messi a votare, sbagliano meno di uno solo.',
+    ability: 'Ogni colpo è la media di 7 alberelli. Un albero da solo colpisce 6 ± 5, il voto dei sette 6 ± 1,9.',
+    roll: (u, c, f) => { const T = u.lvl >= 3 ? 15 : 7; let s = 0; for (let i = 0; i < T; i++) s += Math.max(0, normal(c.rng, 6, 5 * f)); return s / T; } },
+  tlc: { up3: 'Somma più lunga', up3d: 'La variabilità dei colpi alleati scende dell\'80% invece che del 60%.', side: 'hero', name: 'Limite Centrale', full: 'Monaco del Limite Centrale', count: 1,
+    hp: 36, dmg: '3', spd: 0.06, range: 0.24, cd: 1.5, size: 0.07, kind: 'Supporto', line: 'Retrovia',
+    concept: 'Sommando tanti colpi, il totale diventa prevedibile.',
+    ability: 'Riduce del 60% la variabilità dei colpi alleati e cura piano gli alleati feriti. Contro la Cauchy non può nulla.',
+    roll: (u, c, f) => normal(c.rng, 3, 0.5) },
+  fisher: { up3: 'Test esatto', up3d: 'Muriel Bristol subisce danni tripli invece che doppi.', side: 'hero', name: 'Fisher', full: 'Ronald A. Fisher', count: 1,
+    hp: 40, dmg: '6 ± 2', spd: 0.07, range: 0.26, cd: 1.4, size: 0.075, kind: 'A distanza', line: 'Retrovia', rival: 'kpearson',
+    concept: 'Un\'affermazione si mette alla prova con un esperimento randomizzato.',
+    ability: 'Finché è in campo, Muriel Bristol perde lo scudo e subisce danni doppi. Non può stare nello stesso mazzo di Pearson.',
+    roll: (u, c, f) => normal(c.rng, 6, 2 * f) },
+  kpearson: { up3: 'Un grado di libertà in più', up3d: 'I colpi diventano il doppio di un chi-quadrato con 4 gradi di libertà: media 8, distribuzione più simmetrica.', side: 'hero', name: 'Pearson', full: 'Pearson', count: 1,
+    hp: 42, dmg: '2·χ²(3)', spd: 0.06, range: 0.28, cd: 1.6, size: 0.085, kind: 'A distanza', line: 'Retrovia', rival: 'fisher',
+    concept: 'La somma dei quadrati di normali standard è un chi-quadrato.',
+    ability: 'Ogni colpo è il doppio di un chi-quadrato con 3 gradi di libertà: mai negativo, media 6, coda lunga a destra. Non può stare nello stesso mazzo di Fisher.',
+    roll: (u, c, f) => { const k = u.lvl >= 3 ? 4 : 3; let s = 0; for (let i = 0; i < k; i++) { const z = normal(c.rng, 0, 1); s += z * z; } return 2 * k + f * (2 * s - 2 * k); } },
+  neyman: { up3: 'Regione critica più ampia', up3d: 'Colpisce forte i cattivi sotto il 60% di salute invece che sotto il 50%.', side: 'hero', name: 'Neyman', full: 'Jerzy Neyman', count: 1,
+    hp: 38, dmg: '14 o 3', spd: 0.07, range: 0.3, cd: 1.3, size: 0.072, kind: 'A distanza', line: 'Retrovia',
+    concept: 'La regola di decisione si fissa prima di guardare i dati.',
+    ability: 'Colpisce forte (14) solo i cattivi già sotto metà salute, che è la sua regione critica. Altrimenti fa 3. Sbaglia il 5% dei colpi: è l\'errore di primo tipo che ha deciso di accettare.',
+    roll: () => 0 },
+  bayes: { up3: 'A priori informativo', up3d: 'Parte da colpi da 5 invece che da 3, e arriva prima a 12.', side: 'hero', name: 'Bayes', full: 'Thomas Bayes', count: 1,
+    hp: 40, dmg: '3 → 12', spd: 0.06, range: 0.26, cd: 1.4, size: 0.08, kind: 'A distanza', line: 'Retrovia',
+    concept: 'Si parte da una credenza a priori e la si aggiorna con i dati.',
+    ability: 'A priori colpisce per 3. Ogni colpo contro un tipo di cattivo aggiorna la stima: +1,5 a colpo, fino a 12. Finché è in campo, la Scatola Nera si può colpire anche da lontano.',
+    roll: () => 0 },
+
+  kaplan: { up3: 'Curva a gradini', up3d: 'Colpi da 5 invece che da 4,5 e cura piano gli alleati vicini, come una curva di sopravvivenza che si aggiorna a ogni evento.', side: 'hero', name: 'Kaplan-Meier', full: 'L\'Esploratrice di Kaplan-Meier', count: 1, act: 3,
+    hp: 38, dmg: '4,5 ± 1,5', spd: 0.07, range: 0.26, cd: 1.3, size: 0.075, kind: 'A distanza', line: 'Retrovia',
+    concept: 'Chi esce dall\'osservazione non è né morto né vivo: è censurato, e va contato come tale.',
+    ability: 'Finché è in campo, la Censura non può sparire e il Tempo Immortale perde la sua invulnerabilità.',
+    roll: (u, c, f) => normal(c.rng, u.lvl >= 3 ? 5 : 4.5, 1.5 * f) },
+  cox: { up3: 'Cox stratificato', up3d: 'Il segno del rischio resta anche quando il boss viola l\'ipotesi di rischi proporzionali.', side: 'hero', name: 'Cox', full: 'Il Cavaliere della Clessidra di Cox', count: 1, act: 3,
+    hp: 85, dmg: '6 ± 1', spd: 0.06, range: 0.05, cd: 1.4, size: 0.085, kind: 'Corpo a corpo', line: 'Prima linea',
+    concept: 'Un fattore di rischio moltiplica il rischio di base per una costante, in ogni istante.',
+    ability: 'Ogni cattivo che colpisce riceve un segno di rischio: da quel momento tutti gli eroi gli fanno il 25% di danni in più (hazard ratio 1,25). Contro un boss che viola i rischi proporzionali il segno smette di funzionare.',
+    roll: (u, c, f) => normal(c.rng, 6, 1 * f) },
+  cv: { up3: 'Dieci fold', up3d: 'I colpi contro Overfitting, il Copione e il Senno di Poi diventano doppi invece che +50%.', side: 'hero', name: 'Cross-validation', full: 'Il Giovane della Cross-validation', count: 2, act: 4,
+    hp: 34, dmg: '5 ± 1,5', spd: 0.09, range: 0.05, cd: 1.0, size: 0.072, kind: 'Corpo a corpo', line: 'Prima linea',
+    concept: 'Si valuta un modello su dati che non ha mai visto, a turno.',
+    ability: 'Ruota i suoi cinque scudi: Overfitting e il Copione non riescono a parare i suoi colpi, e il Senno di Poi non può schivarli. Contro di loro fa il 50% di danni in più.',
+    roll: (u, c, f) => normal(c.rng, 5, 1.5 * f) },
+  reg: { up3: 'Lasso', up3d: 'Contro l\'Albero Solitario e il Copione i colpi diventano tripli.', side: 'hero', name: 'Regolarizzazione', full: 'Il Sarto della Regolarizzazione', count: 1, act: 4,
+    hp: 36, dmg: '5 ± 1,5', spd: 0.07, range: 0.24, cd: 1.3, size: 0.075, kind: 'A distanza', line: 'Retrovia',
+    concept: 'Si penalizza la complessità: un modello più semplice sbaglia meno sui dati nuovi.',
+    ability: 'Penalizza la complessità: più un cattivo è grosso rispetto alla media dei cattivi in campo, più forte lo colpisce, fino a 2,5 volte. Contro l\'Albero Solitario e il Copione, i modelli più complessi, fa danni doppi.',
+    roll: (u, c, f) => normal(c.rng, 5, 1.5 * f) },
+  quant: { up3: 'Tutti i quantili', up3d: 'Anche i colpi fuori dalle code valgono 5 invece di 4.', side: 'hero', name: 'Regressione quantilica', full: 'La Guida della Regressione Quantilica', count: 1, act: 4,
+    hp: 50, dmg: '4 o 10', spd: 0.07, range: 0.05, cd: 1.2, size: 0.08, kind: 'Corpo a corpo', line: 'Prima linea',
+    concept: 'Non solo la media: si stima ogni quantile della distribuzione.',
+    ability: 'Colpisce forte (10) le code: i cattivi ancora quasi intatti (oltre il 90% di salute) e quelli quasi finiti (sotto il 20%). Al centro fa 4.',
+    roll: () => 0 },
+  reff: { up3: 'Più gruppi', up3d: 'Il prestito di forza vale per i tipi con meno di 5 unità, e la Randomizzazione dura il doppio contro il Confondente.', side: 'hero', name: 'Effetti casuali', full: 'L\'Anziana degli Effetti Casuali', count: 1, act: 3,
+    hp: 40, dmg: '4 ± 1', spd: 0.06, range: 0.24, cd: 1.4, size: 0.08, kind: 'Supporto', line: 'Retrovia',
+    concept: 'I gruppi piccoli prendono forza in prestito da quelli grandi.',
+    ability: 'Gli eroi di cui hai meno di 3 unità colpiscono il 30% più forte: la loro stima si appoggia a quella di tutto l\'esercito. Contro lo Sciame annulla le differenze tra i clan.',
+    roll: (u, c, f) => normal(c.rng, 4, 1 * f) },
+
+  // ---------- CAMPIONI (una carta per partita, solo quando resta una vita) ----------
+  nightingale: { champ: true, act: 1, side: 'hero', name: 'Florence Nightingale', full: 'Florence Nightingale, la signora con la lampada', count: 1,
+    hp: 120, dmg: '4 ± 1', spd: 0.06, range: 0.26, cd: 1.2, size: 0.1, kind: 'A distanza', line: 'Linea mediana',
+    concept: 'Con il diagramma a rosa mostrò che negli ospedali militari si moriva più di infezioni che di ferite.',
+    ability: 'Cura in continuazione gli eroi che le stanno vicino: ognuno recupera 2 punti di salute al secondo.',
+    roll: (u, c, f) => normal(c.rng, 4, 1 * f) },
+  gosset: { champ: true, act: 2, side: 'hero', name: 'William Gosset', full: 'William Gosset, detto Student', count: 1,
+    hp: 110, dmg: '6 ± 1,5', spd: 0.06, range: 0.26, cd: 1.1, size: 0.1, kind: 'A distanza', line: 'Linea mediana',
+    concept: 'La distribuzione t permette di ragionare anche con campioni piccoli.',
+    ability: 'Piccoli campioni: se restano 10 eroi o meno, tutti gli eroi fanno il 40% di danni in più. Con tanti eroi il bonus è del 15%.',
+    roll: (u, c, f) => normal(c.rng, 6, 1.5 * f) },
+  snow: { champ: true, act: 3, side: 'hero', name: 'John Snow', full: 'John Snow e la pompa di Broad Street', count: 1,
+    hp: 130, dmg: '6 ± 1,5', spd: 0.06, range: 0.26, cd: 1.1, size: 0.1, kind: 'A distanza', line: 'Linea mediana',
+    concept: 'Mettendo i casi di colera su una mappa trovò la causa: l\'acqua di una pompa.',
+    ability: 'Trova la causa: finché è in campo il Confondente non lega più gli eroi e il Collider non rimanda danni. Ogni 3 secondi segna il cattivo più robusto, che per 3 secondi subisce il 50% di danni in più.',
+    roll: (u, c, f) => normal(c.rng, 6, 1.5 * f) },
+  lovelace: { champ: true, act: 4, side: 'hero', name: 'Ada Lovelace', full: 'Ada Lovelace, la prima programmatrice', count: 1,
+    hp: 120, dmg: '6 ± 1,5', spd: 0.06, range: 0.28, cd: 1.1, size: 0.1, kind: 'A distanza', line: 'Linea mediana',
+    concept: 'Scrisse il primo programma per una macchina calcolatrice.',
+    ability: 'Programma il boss: un colpo del boss ogni 4 secondi va a vuoto. I suoi colpi contro il boss fanno il 50% in più.',
+    roll: (u, c, f) => normal(c.rng, 6, 1.5 * f) },
+  // ---------- CATTIVI ----------
+  comodo: { side: 'vill', name: 'Campione di Comodo', count: 2, hp: 30, spd: 0.05, range: 0.28, cd: 1.5, size: 0.075,
+    ability: 'Raccoglie solo i dati a portata di mano. Chi colpisce resta distorto per 4 secondi: i suoi colpi valgono 2 in meno, e nessuna n lo aggiusta.',
+    roll: (u, c) => normal(c.rng, 3, 1) },
+  trilussa: { side: 'vill', name: 'Pollo di Trilussa', count: 1, hp: 55, spd: 0.06, range: 0.05, cd: 1.8, size: 0.08,
+    ability: 'Colpisce due eroi: uno per 9, l\'altro per 0. In media 4,5 a testa, ma nessuno riceve 4,5.',
+    roll: () => 9 },
+  phacker: { side: 'vill', name: 'P-Hacker', count: 1, hp: 28, spd: 0.06, range: 0.3, cd: 2.2, size: 0.07,
+    ability: 'Lancia 20 fiale e conta solo quella che fa effetto: un colpo da 10. Bonferroni lo smonta.',
+    roll: () => 0 },
+  cauchy: { side: 'vill', name: 'Diavoletti di Cauchy', count: 3, hp: 18, spd: 0.12, range: 0.05, cd: 1.0, size: 0.065,
+    ability: 'Code pesantissime: di solito colpiscono poco, ogni tanto in modo enorme. La loro media non esiste. Solo la Mediana ne limita i colpi.',
+    roll: (u, c) => Math.min(40, Math.abs(3 + 1.5 * Math.tan(Math.PI * (c.rng() - 0.5)))) },
+  overfitting: { side: 'vill', name: 'Overfitting', count: 1, hp: 50, spd: 0.07, range: 0.05, cd: 1.1, size: 0.08,
+    ability: 'Impara a memoria il tipo dell\'ultimo eroe che l\'ha colpito (per esempio gli Arcieri) e da quel momento para tutti i colpi di quel tipo. Se però lo colpisce un eroe di un tipo diverso, che non aveva ancora imparato, subisce il 50% di danni in più, e da lì impara il tipo nuovo. Per batterlo bisogna alternare eroi diversi.',
+    roll: (u, c) => normal(c.rng, 4, 1) },
+  simpson: { side: 'vill', name: 'Golem di Simpson', count: 1, hp: 70, spd: 0.05, range: 0.05, cd: 1.8, size: 0.09,
+    ability: 'Quando lo abbatti si divide in due gruppi che continuano a combattere: l\'aggregato nascondeva due storie diverse.',
+    roll: (u, c) => normal(c.rng, 6, 2) },
+  outlier: { side: 'vill', name: 'Outlier', count: 1, hp: 55, spd: 0.04, range: 0.05, cd: 3.0, size: 0.08,
+    ability: 'Lento, ma ogni colpo pesa 15. La Mediana lo ridimensiona.',
+    roll: (u, c) => normal(c.rng, 15, 2) },
+  muriel: { side: 'vill', name: 'Muriel Bristol', count: 1, hp: 85, spd: 0.05, range: 0.26, cd: 1.6, size: 0.09, act: 2,
+    ability: 'La Dama del Tè. Sostiene di riconoscere se nella tazza è stato versato prima il latte o prima il tè. Finché nessuno la mette alla prova, le tazzine che le girano intorno fermano l\'85% dei colpi. Con Fisher in campo, o dopo una Randomizzazione, perde lo scudo.',
+    roll: (u, c) => normal(c.rng, 7, 1.5) },
+  censura: { side: 'vill', name: 'Censura', count: 2, hp: 35, spd: 0.09, range: 0.05, cd: 1.2, size: 0.08, act: 2,
+    ability: 'Quando scende sotto il 40% di salute esce dall\'osservazione per 5 secondi: non si può colpire, e non sai se l\'hai sconfitta. Poi torna.',
+    roll: (u, c) => normal(c.rng, 4, 1.5) },
+  sciame: { side: 'vill', name: 'Sciame', count: 3, hp: 16, spd: 0.11, range: 0.05, cd: 0.9, size: 0.08, act: 2,
+    ability: 'Folletti divisi in tre clan. Ogni clan ha una forza nascosta in comune, estratta a ogni round: è un effetto casuale. I membri dello stesso clan non sono indipendenti.',
+    roll: (u, c) => normal(c.rng, 3, 1) },
+  scatola: { side: 'vill', name: 'Scatola Nera', count: 1, hp: 60, spd: 0.05, range: 0.3, cd: 1.6, size: 0.08, act: 2,
+    ability: 'Un modello di cui non si vede il funzionamento. Gli eroi a distanza non riescono a prenderla di mira, a meno che in campo ci sia Bayes. Quelli corpo a corpo sì.',
+    roll: (u, c) => normal(c.rng, 6, 3) },
+  biasalgo: { side: 'vill', name: 'Bias Algoritmico', count: 1, hp: 70, spd: 0.06, range: 0.05, cd: 1.4, size: 0.09, act: 2,
+    ability: 'Ha imparato da dati storici distorti: colpisce gli eroi a distanza il 50% più forte e quelli corpo a corpo il 30% più piano. La Randomizzazione lo costringe a trattare tutti allo stesso modo.',
+    roll: (u, c) => normal(c.rng, 5, 1) },
+  goodhart: { side: 'vill', name: 'Goodhart', count: 1, hp: 330, spd: 0.03, range: 0.2, cd: 1.8, size: 0.17, boss: true, act: 2,
+    ability: 'Boss. "Quando una misura diventa un obiettivo, smette di essere una buona misura." Si adatta all\'indicatore che stai ottimizzando: subisce solo il 25% dei danni dal tipo di eroe che finora gli ha fatto più male.',
+    roll: (u, c) => normal(c.rng, 8, 1) },
+  hydra: { side: 'vill', name: 'Idra della Dimensionalità', count: 1, hp: 320, spd: 0.03, range: 0.2, cd: 1.8, size: 0.18, boss: true, act: 4,
+    ability: 'Boss. La maledizione della dimensionalità: più variabili aggiungi, più i dati diventano radi. Entra con 3 teste e ogni 5 secondi gliene spunta un\'altra, fino a 8. Ogni testa morde un eroe diverso, e più teste ha, più i colpi degli eroi si disperdono: il danno si divide per il numero di teste diviso 3. La Regolarizzazione le taglia una testa a ogni colpo, come il lasso che elimina le variabili inutili. La Foresta Casuale, che lavora su pochi predittori alla volta, non subisce la dispersione.',
+    roll: (u, c) => normal(c.rng, 6, 1) },
+  confondente: { side: 'vill', name: 'Il Confondente', count: 1, hp: 60, spd: 0.05, range: 0.26, cd: 1.6, size: 0.085, act: 3,
+    ability: 'Il burattinaio delle cicogne e dei neonati. Lega due eroi con un filo: per 6 secondi, ogni danno che riceve uno lo riceve anche l\'altro. Sembrano legati, ma è lui a muoverli. La Randomizzazione taglia i fili.',
+    roll: (u, c) => normal(c.rng, 4, 1) },
+  collider: { side: 'vill', name: 'Il Collider', count: 1, hp: 75, spd: 0.05, range: 0.05, cd: 1.5, size: 0.085, act: 3,
+    ability: 'Il serpente a due teste: due cause diverse che puntano sullo stesso effetto. Se due tipi di eroi diversi lo colpiscono quasi insieme, a meno di mezzo secondo di distanza, rimanda all\'attaccante metà del danno. È il paradosso del collider: se si guarda solo chi ha subito un effetto comune, due cause indipendenti sembrano legate. Conviene attaccarlo con un tipo di eroe alla volta.',
+    roll: (u, c) => normal(c.rng, 6, 1.5) },
+  immortale: { side: 'vill', name: 'Tempo Immortale', count: 2, hp: 40, spd: 0.08, range: 0.05, cd: 1.1, size: 0.08, act: 3,
+    ability: 'Per i primi 8 secondi dello scontro non può essere colpito: è il tempo di osservazione classificato male, che fa sembrare invincibile chi in realtà non era ancora a rischio. Kaplan-Meier lo conta nel modo giusto.',
+    roll: (u, c) => normal(c.rng, 5, 1.5) },
+  senno: { side: 'vill', name: 'Il Senno di Poi', count: 2, hp: 32, spd: 0.07, range: 0.26, cd: 1.4, size: 0.075, act: 3,
+    ability: 'Sbircia il futuro: schiva il 40% dei colpi perché sa già da dove arriveranno, come un modello che sembra infallibile solo perché viene valutato sugli stessi dati con cui è stato costruito. I colpi della Cross-validation non può schivarli e gli fanno il 50% in più: la Cross-validation mette alla prova il modello su dati che non ha mai visto.',
+    roll: (u, c) => normal(c.rng, 5, 1) },
+  albero: { side: 'vill', name: 'L\'Albero Solitario', count: 1, hp: 90, spd: 0.04, range: 0.06, cd: 1.6, size: 0.095, act: 4,
+    ability: 'Un albero cresciuto finché ha imparato a memoria tutto: guadagna il 3% di salute e di danno al secondo. Ma il primo colpo di ogni tipo di eroe che non ha mai visto gli fa il triplo. La Regolarizzazione lo pota.',
+    roll: (u, c) => normal(c.rng, 7, 1.5) },
+  copione: { side: 'vill', name: 'Il Copione', count: 1, hp: 60, spd: 0.06, range: 0.05, cd: 1.2, size: 0.085, act: 4,
+    ability: 'Copia tutto quello che vede su un nastro infinito e rimanda indietro il 30% di ogni colpo che riceve. Con la Cross-validation non ci riesce.',
+    roll: (u, c) => normal(c.rng, 5, 1.5) },
+  ladro: { side: 'vill', name: 'Il Ladro di Dati', count: 2, hp: 34, spd: 0.11, range: 0.05, cd: 1.0, size: 0.075, act: 4,
+    ability: 'Data leakage: ha sbirciato le risposte. Punta sempre l\'eroe più debole del campo, ovunque sia. Se in campo c\'è la Cross-validation, con il suo test set sigillato, i suoi colpi valgono la metà.',
+    roll: (u, c) => normal(c.rng, 6, 1) },
+  specchio: { side: 'vill', name: 'Il Bias di Conferma', count: 1, hp: 75, spd: 0.05, range: 0.05, cd: 1.4, size: 0.085, act: 4,
+    ability: 'Ti mostra quello che vuoi vedere: sopra di lui compaiono numeri doppi, ma i colpi reali valgono il 60%. Dopo una Randomizzazione i numeri tornano veri.',
+    roll: (u, c) => normal(c.rng, 6, 1.5) },
+  nonph: { side: 'vill', name: 'Il Titano dei Rischi Non Proporzionali', count: 1, hp: 340, spd: 0.03, range: 0.2, cd: 1.8, size: 0.17, boss: true, act: 3,
+    ability: 'Boss. Metà calmo e metà contorto. Sotto il 50% di salute cambia natura: colpisce il 60% più forte e il segno di rischio di Cox non funziona più, perché il suo rischio non è più proporzionale nel tempo.',
+    roll: (u, c) => normal(c.rng, 7, 1) },
+  digest: { side: 'vill', name: 'Gigante del Literary Digest', count: 1, hp: 300, spd: 0.03, range: 0.2, cd: 1.8, size: 0.16, boss: true,
+    ability: 'Boss. Milioni di schede, nessuna estratta a caso. Colpisce gli 8 eroi più vicini con precisione. Senza Estrazione Casuale subisce solo il 20% dei danni.',
+    roll: (u, c) => normal(c.rng, 3, 0.3) },
+};
+const SPELLS = {
+  bootstrap: { name: 'Bootstrap', color: '#2bb3a3', concept: 'Ricampionare con reinserimento dai dati che hai.',
+    effect: 'Riporta in campo, con metà salute, un numero di eroi pari al 30% di quelli caduti, estratti a caso e con reinserimento tra i caduti: lo stesso tipo può uscire più volte.' },
+  randomizza: { name: 'Randomizzazione', color: '#e7a72d', concept: 'Assegnare a caso rompe i legami nascosti.',
+    effect: 'Cancella la distorsione dagli eroi e li rende immuni per 10 secondi. Overfitting dimentica quello che aveva imparato a memoria, Muriel Bristol viene messa alla prova e il Bias Algoritmico smette di discriminare.' },
+  shrinkage: { name: 'Shrinkage', color: '#8a5bd6', concept: 'Le stime estreme si avvicinano alla media del gruppo.',
+    effect: 'Ogni cattivo con più salute della media dei cattivi perde il 60% della distanza dalla media. Colpisce soprattutto i più grossi.' },
+};
+
+function castSpell(c, kind) {
+  const rng = c.rng;
+  c.flags.spells = c.flags.spells || {};
+  if (kind === 'bootstrap') {
+    const fallen = c.units.filter(u => u.side === 'hero' && !u.alive && !u.revived);
+    const k = Math.min(14, Math.ceil(fallen.length * 0.3));
+    const kinds = {};
+    for (let i = 0; i < k; i++) {
+      const src = fallen[Math.floor(rng() * fallen.length)];
+      const nu = makeUnit({ type: src.type, lvl: src.lvl, x: 0.22 + rng() * 0.56, y: 1.36 + rng() * 0.08 }, 'hero', rng, { revived: true });
+      nu.hp = nu.maxhp / 2; c.units.push(nu); c.count.hero[nu.type] = (c.count.hero[nu.type] || 0) + 1; if (nu.lvl >= 3) c.count3[nu.type] = (c.count3[nu.type] || 0) + 1;
+      kinds[src.type] = (kinds[src.type] || 0) + 1;
+    }
+    c.flags.spells.bootstrap = { k, kinds };
+    emit(c, { t: 'spell', kind, msg: k ? `Bootstrap: ${k} eroi ricampionati` : 'Bootstrap: nessun caduto da ricampionare' });
+  } else if (kind === 'randomizza') {
+    let n = 0;
+    for (const u of c.units) { if (u.alive && u.side === 'hero' && u.bias > 0) { u.bias = 0; n++; } if (u.type === 'overfitting') u.memo = null; }
+    c.immuneUntil = c.t + 10; c.tested = true; c.fair = true;
+    c.flags.spells.randomizza = { n };
+    emit(c, { t: 'spell', kind, msg: 'Randomizzazione: distorsione azzerata' });
+  } else if (kind === 'shrinkage') {
+    const vs = c.units.filter(u => u.alive && u.side === 'vill');
+    if (vs.length) {
+      const m = vs.reduce((a, u) => a + u.hp, 0) / vs.length;
+      let best = 0, bt = null;
+      for (const u of vs) if (u.hp > m) { const nh = m + 0.4 * (u.hp - m); const loss = u.hp - nh; u.hp = nh; if (loss > best) { best = loss; bt = u.type; } }
+      c.flags.spells.shrinkage = { m, best, bt };
+    }
+    emit(c, { t: 'spell', kind, msg: 'Shrinkage: i cattivi più grossi si avvicinano alla media' });
+  }
+}
+
+const HERO_TYPES = Object.keys(DEF).filter(k => DEF[k].side === 'hero' && !DEF[k].champ);
+const CHAMP = { 1: 'nightingale', 2: 'gosset', 3: 'snow', 4: 'lovelace' };
+const VILL_TYPES = Object.keys(DEF).filter(k => DEF[k].side === 'vill' && !DEF[k].boss);
+const ACTS = {
+  1: { name: 'Atto I · La Biblioteca', arena: 'assets/arena.jpg', pool: ['comodo', 'trilussa', 'phacker', 'cauchy', 'overfitting', 'simpson', 'outlier'], boss: 'digest' },
+  2: { name: 'Atto II · Il Casinò', arena: 'assets/arena2.jpg', pool: ['muriel', 'censura', 'sciame', 'scatola', 'biasalgo', 'phacker', 'cauchy'], boss: 'goodhart' },
+  3: { name: 'Atto III · La Serra', arena: 'assets/arena3.jpg', pool: ['confondente', 'collider', 'immortale', 'senno', 'censura', 'sciame', 'simpson'], boss: 'nonph', field: { top: 0.46, bottom: 1.5, vEdge: 0.54, hEdge: 1.4, x0: 0.2, x1: 0.8 } },
+  4: { name: 'Atto IV · La Piattaforma', arena: 'assets/arena4.jpg', pool: ['albero', 'copione', 'ladro', 'specchio', 'overfitting', 'scatola', 'biasalgo'], boss: 'hydra', field: { top: 0.3, bottom: 1.36, vEdge: 0.45, hEdge: 1.3, x0: 0.08, x1: 0.92,
+    // perimetro ottagonale: mezza larghezza utile del pavimento alle varie altezze (angoli in diagonale)
+    hw: [[0.26, 0.1], [0.38, 0.4], [1.18, 0.4], [1.39, 0.1]] } },
+};
+// confini del campo di gioco: cambiano con l'arena
+const FIELD_DEF = { top: 0.33, bottom: 1.49, vEdge: 0.38, hEdge: 1.44, x0: 0.17, x1: 0.83 };
+let FIELD = { ...FIELD_DEF };
+// limiti orizzontali del campo all'altezza y (tiene conto degli angoli in diagonale, se ci sono)
+function xLim(y, m = 0) {
+  if (!FIELD.hw) return [FIELD.x0 + m, FIELD.x1 - m];
+  const P = FIELD.hw; let h = P[0][1];
+  if (y >= P[P.length - 1][0]) h = P[P.length - 1][1];
+  else for (let i = 0; i < P.length - 1; i++) if (y >= P[i][0] && y <= P[i + 1][0]) { h = P[i][1] + (P[i + 1][1] - P[i][1]) * (y - P[i][0]) / (P[i + 1][0] - P[i][0]); break; }
+  h = Math.max(0.04, h - m);
+  return [Math.max(FIELD.x0, 0.5 - h), Math.min(FIELD.x1, 0.5 + h)];
+}
+function setField(act) { FIELD = { ...FIELD_DEF, ...(ACTS[act] && ACTS[act].field || {}) }; }
+const lvlMul = l => 1 + 0.25 * (l - 1);
+const isMelee = t => DEF[t].range < 0.1;
+// ogni tipo di personaggio ha la sua linea, che resta la stessa per tutta la partita
+const LINE = {
+  estrazione: 0, mediana: 0, cox: 0, cv: 0, quant: 0,
+  media: 1, foresta: 1, kpearson: 1, neyman: 1,
+  nightingale: 1, gosset: 1, snow: 1, lovelace: 1,
+  bonferroni: 2, tlc: 2, fisher: 2, bayes: 2, kaplan: 2, reg: 2, reff: 2,
+  trilussa: 0, cauchy: 0, overfitting: 0, simpson: 0, outlier: 0, censura: 0, sciame: 0, biasalgo: 0, collider: 0, immortale: 0, albero: 0, copione: 0, ladro: 0, specchio: 0,
+  comodo: 1, scatola: 1, senno: 1, digest: 1, goodhart: 1, nonph: 1, hydra: 1,
+  phacker: 2, muriel: 2, confondente: 2,
+};
+const LINE_NAME = ['Prima linea', 'Linea mediana', 'Retrovie'];
+const lineOf = t => LINE[t] ?? (isMelee(t) ? 0 : 2);
+
+// ----- schieramento: una fila per tipo, mischia davanti -----
+function layout(army, side) {
+  // tre linee: retrovie sul bordo del campo, linea mediana davanti, prima linea verso il centro.
+  // l'ordine dei tipi dentro ogni linea è fisso, così aggiungere unità non rimescola lo schieramento
+  const ORDER = Object.keys(DEF);
+  const bands = [[], [], []];
+  for (const g of [...army].sort((a, b) => ORDER.indexOf(a.type) - ORDER.indexOf(b.type) || a.lvl - b.lvl)) bands[lineOf(g.type)].push(g);
+  const edge = side === 'hero' ? FIELD.hEdge : FIELD.vEdge, sgn = side === 'hero' ? -1 : 1;
+  const limit = Math.abs((FIELD.top + FIELD.bottom) / 2 - edge) - 0.06;   // non oltre metà campo
+  const SP = 0.068;
+  // quante unità stanno in una fila a quell'altezza (nelle arene con gli angoli in diagonale le file vicino al bordo sono più corte)
+  const capAt = y => { const [a, b] = xLim(y, 0.05); return Math.max(3, Math.min(10, Math.floor((b - a) / SP) + 1)); };
+  let dy = 0.06, gap = 0.05, plan = null;
+  for (let pass = 0; pass < 4; pass++) {
+    plan = []; let off = 0, first = true;
+    for (const li of [2, 1, 0]) {
+      const units = []; for (const g of bands[li]) for (let i = 0; i < g.n; i++) units.push(g);
+      if (!units.length) continue;
+      if (!first) off += dy + gap;
+      let i = 0, r = 0;
+      while (i < units.length) {
+        if (r > 0) off += dy;
+        const y = edge + sgn * off, k = capAt(y);
+        plan.push({ y, row: units.slice(i, i + k) }); i += k; r++;
+      }
+      first = false;
+    }
+    if (off <= limit + 1e-9) break;
+    const k = limit / off; dy *= k; gap *= k;
+  }
+  const out = [];
+  for (const { y, row } of plan) {
+    const k = row.length, [a, b] = xLim(y, 0.05), sp = k > 1 ? Math.min(SP, (b - a) / (k - 1)) : 0;
+    row.forEach((g, j) => out.push({ type: g.type, lvl: g.lvl, scale: g.scale || 1, x: 0.5 + (j - (k - 1) / 2) * sp, y }));
+  }
+  return out;
+}
+
+let UID = 0;
+// bilanciamento: moltiplica salute e danni di ogni tipo (calibrato con simulazioni)
+const BAL = {
+  // cattivi: resi equivalenti tra loro (a parità di carte giocate)
+  comodo: 1.03, trilussa: 1.28, phacker: 1.23, cauchy: 0.92, overfitting: 1.36, simpson: 0.98, outlier: 1.28, muriel: 0.75, censura: 1.06, sciame: 1.1,
+  scatola: 0.87, biasalgo: 1.37, confondente: 1.1, collider: 1.13, immortale: 0.76, senno: 0.75, albero: 0.92, copione: 1.19, ladro: 0.75, specchio: 0.98,
+  digest: 0.7,
+  // campioni: ognuno porta la squadra dal 30% all'80% di vittorie in una partita tipica del suo atto
+  nightingale: 3.99, gosset: 2.58, snow: 3.2, lovelace: 3.47,
+};
+function makeUnit(s, side, rng, extra = {}) {
+  const d = DEF[s.type], m = lvlMul(s.lvl || 1) * (s.scale || 1) * (BAL[s.type] || 1);
+  return { uid: ++UID, type: s.type, side, lvl: s.lvl || 1, x: s.x + (rng() - 0.5) * 0.02, y: s.y + (rng() - 0.5) * 0.02,
+    hp: d.hp * m, maxhp: d.hp * m, dmul: m, cd: 0.2 + rng() * 0.8, rt: 0, tgt: null, alive: true, bias: 0, memo: null, size: d.size, ...extra };
+}
+
+function newBattle(heroArmy, villArmy, rng, dt = 1 / 30) {
+  UID = 0;
+  const units = [...layout(heroArmy, 'hero').map(s => makeUnit(s, 'hero', rng)), ...layout(villArmy, 'vill').map(s => makeUnit(s, 'vill', rng))];
+  const c = { units, rng, dt, t: 0, events: [], flags: {}, dmgV: {}, over: false, winner: null, count: { hero: {}, vill: {} } };
+  c.clanFx = [0, 1, 2].map(() => Math.exp(normal(rng, 0, 0.5)));
+  const sg = (typeof global !== 'undefined' && global.FORM_SD !== undefined) ? global.FORM_SD : FORM_SD;
+  c.form = { hero: Math.exp(normal(rng, 0, sg)), vill: Math.exp(normal(rng, 0, sg)) };
+  let k = 0; for (const u of units) if (u.type === 'sciame') u.clan = (k++) % 3;
+  recount(c);
+  return c;
+}
+function recount(c) {
+  c.count = { hero: {}, vill: {} }; c.count3 = {};
+  for (const u of c.units) if (u.alive) { c.count[u.side][u.type] = (c.count[u.side][u.type] || 0) + 1; if (u.side === 'hero' && u.lvl >= 3) c.count3[u.type] = (c.count3[u.type] || 0) + 1; }
+}
+const any3 = (c, t) => (c.count3[t] || 0) > 0;  // almeno un'unità di quel tipo al livello 3 in campo
+const has = (c, side, t) => (c.count[side][t] || 0) > 0;
+const d2 = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
+function emit(c, e) { if (c.events) c.events.push(e); }
+
+function applyDamage(c, from, to, dmg, tag) {
+  if (!to.alive) return;
+  if (to.type === 'overfitting' && from.side === 'hero') {
+    if (to.memo === from.type) { dmg = 0; tag = 'parato'; c.flags.overfit = (c.flags.overfit || 0) + 1; }
+    else { dmg *= 1.5; tag = tag || 'nuovo'; }
+    to.memo = from.type;
+  }
+  if (to.type === 'muriel' && from.side === 'hero') {
+    if (has(c, 'hero', 'fisher')) { dmg *= any3(c, 'fisher') ? 3 : 2; tag = tag || 'test esatto'; c.flags.murielTested = 1; }
+    else if (c.tested) { tag = tag || 'messa alla prova'; c.flags.murielTested = 1; }
+    else { dmg *= 0.15; tag = 'non verificata'; c.flags.murielShield = (c.flags.murielShield || 0) + 1; }
+  }
+  if (from.side === 'hero') {
+    if (to.risk && !(to.type === 'nonph' && to.phase2 && !any3(c, 'cox'))) { dmg *= 1.25; }
+    if (has(c, 'hero', 'reff') && (c.count.hero[from.type] || 0) < (any3(c, 'reff') ? 5 : 3)) dmg *= 1.3;
+    const cvHit = from.type === 'cv', cvK = cvHit ? (from.lvl >= 3 ? 2 : 1.5) : 1;
+    if (to.type === 'immortale' && c.t < 8 && !has(c, 'hero', 'kaplan')) { dmg = 0; tag = 'immortale'; c.flags.immortale = (c.flags.immortale || 0) + 1; }
+    if (to.type === 'senno') { if (cvHit) dmg *= cvK; else if (c.rng() < 0.4) { dmg = 0; tag = 'schivato'; c.flags.senno = (c.flags.senno || 0) + 1; } }
+    if (to.type === 'copione') { if (cvHit) dmg *= cvK; else if (dmg > 0) { const back = dmg * 0.3; from.hp -= back; c.flags.copione = (c.flags.copione || 0) + back; if (from.hp <= 0 && from.alive) kill(c, from); } }
+    if (to.type === 'overfitting' && cvHit) { to.memo = null; dmg *= cvK; }
+    if (to.type === 'albero') { to.seen = to.seen || {}; if (!to.seen[from.type]) { to.seen[from.type] = 1; dmg *= 3; tag = tag || 'dato nuovo'; c.flags.albero = 1; } }
+    if (from.type === 'reg') {
+      if (to.type === 'albero' || to.type === 'copione') { dmg *= from.lvl >= 3 ? 3 : 2; tag = tag || 'potato'; c.flags.reg = (c.flags.reg || 0) + 1; }
+      else {
+        // più il cattivo è grosso (complesso) rispetto alla media dei cattivi, più la penalità lo colpisce
+        let s = 0, n = 0; for (const v of c.units) if (v.alive && v.side === 'vill') { s += v.maxhp; n++; }
+        const k = Math.max(0.8, Math.min(2.5, to.maxhp / (s / Math.max(1, n))));
+        dmg *= k; if (k > 1.3) { tag = tag || 'potato'; c.flags.reg = (c.flags.reg || 0) + 1; }
+      }
+    }
+    if (has(c, 'hero', 'gosset')) { const nh = Object.values(c.count.hero).reduce((a, b) => a + b, 0); dmg *= nh <= 10 ? 1.4 : 1.15; }
+    if (to.marked > c.t) dmg *= 1.5;
+    if (from.type === 'lovelace' && DEF[to.type].boss) dmg *= 1.5;
+    if (to.type === 'specchio' && !c.tested) { dmg *= 0.6; tag = 'conferma'; c.flags.specchio = (c.flags.specchio || 0) + 1; }
+    if (to.type === 'collider') {
+      if (to.lastT !== undefined && c.t - to.lastT < 0.5 && to.lastType !== from.type && !has(c, 'hero', 'snow')) { const back = dmg * 0.5; from.hp -= back; c.flags.collider = (c.flags.collider || 0) + 1; tag = 'collider'; if (from.hp <= 0 && from.alive) kill(c, from); }
+      to.lastT = c.t; to.lastType = from.type;
+    }
+    if (from.type === 'cox' && to.alive) { if (!to.risk) c.flags.cox = (c.flags.cox || 0) + 1; to.risk = 1; }
+  }
+  if (to.side === 'hero' && to.linked && to.linked.alive && c.t < to.linkUntil && !c.tested && !has(c, 'hero', 'snow') && dmg > 0) { const o = to.linked; o.hp -= dmg * 0.6; c.flags.confondente = (c.flags.confondente || 0) + 1; if (o.hp <= 0 && o.alive) kill(c, o); }
+  if (to.type === 'hydra' && from.side === 'hero') {
+    const hd = to.heads || 3;
+    if (from.type === 'reg' && hd > 1 && c.t >= (to.cutT || 0)) {
+      to.heads = hd - 1; to.cutT = c.t + 0.6; c.flags.hydraCut = (c.flags.hydraCut || 0) + 1;
+      emit(c, { t: 'text', u: to, msg: 'Testa tagliata!' });
+    } else if (from.type !== 'foresta' && hd > 3) { dmg *= 3 / hd; tag = tag || 'disperso'; }
+  }
+  if (to.type === 'goodhart' && from.side === 'hero') {
+    to.dmgBy = to.dmgBy || {};
+    let top = null, tv = 0; for (const [t, v] of Object.entries(to.dmgBy)) if (v > tv) { tv = v; top = t; }
+    if (top === from.type) { dmg *= 0.25; tag = tag || 'indicatore'; c.flags.goodhart = top; }
+    to.dmgBy[from.type] = (to.dmgBy[from.type] || 0) + dmg;
+  }
+  if (to.type === 'digest' && from.side === 'hero' && !has(c, 'hero', 'estrazione')) { dmg *= 0.2; c.flags.digestArmor = 1; tag = tag || 'scalfito'; }
+  if (to.side === 'hero' && dmg > 6 && has(c, 'hero', 'mediana')) {
+    const g = c.units.find(o => o.alive && o.type === 'mediana' && o.side === 'hero' && d2(o, to) < 0.012);
+    const capV = g && g.lvl >= 3 ? 6 : 8;
+    if (g && dmg > capV) { c.flags.capped = Math.max(c.flags.capped || 0, dmg); dmg = capV; tag = 'mediana'; }
+  }
+  dmg = Math.max(0, dmg) * (c.form ? c.form[from.side] : 1);
+  to.hp -= dmg;
+  if (from.side === 'vill') c.dmgV[from.type] = (c.dmgV[from.type] || 0) + Math.min(dmg, to.hp + dmg);
+  emit(c, { t: 'hit', to, dmg, tag });
+  if (to.type === 'nonph' && !to.phase2 && to.hp < 0.5 * to.maxhp) { to.phase2 = true; to.dmul *= 1.6; c.flags.nonph = 1; emit(c, { t: 'text', u: to, msg: 'Rischi non più proporzionali!' }); }
+  if (to.hp <= 0) kill(c, to);
+  else if (to.type === 'censura' && !to.escaped && to.hp < 0.4 * to.maxhp && !has(c, 'hero', 'kaplan')) {
+    to.escaped = true; to.hidden = 5; c.flags.censura = (c.flags.censura || 0) + 1;
+    emit(c, { t: 'text', u: to, msg: 'Censurato!' });
+  }
+}
+
+function kill(c, u) {
+  u.alive = false; u.hp = 0;
+  c.count[u.side][u.type]--;
+  if (u.side === 'hero' && u.lvl >= 3) c.count3[u.type]--;
+  emit(c, { t: 'die', u });
+  if (u.type === 'simpson' && !u.half) {
+    c.flags.simpson = 1;
+    for (const k of [-1, 1]) {
+      const h = makeUnit({ type: 'simpson', lvl: u.lvl, scale: u.dmul / lvlMul(u.lvl), x: Math.min(0.83, Math.max(0.17, u.x + k * 0.04)), y: u.y }, 'vill', c.rng, { half: k < 0 ? 'A' : 'B', size: 0.065 });
+      h.hp = h.maxhp = 28 * u.dmul;
+      c.units.push(h); c.count.vill.simpson++;
+    }
+    emit(c, { t: 'text', u, msg: 'Diviso in gruppi!' });
+  }
+}
+
+function attack(c, u, tgt) {
+  const d = DEF[u.type];
+  emit(c, { t: 'atk', u, to: tgt, ranged: d.range >= 0.1 });
+  if (u.side === 'hero') {
+    const f = has(c, 'hero', 'tlc') ? (any3(c, 'tlc') ? 0.2 : 0.4) : 1;
+    let dmg;
+    if (u.type === 'neyman') {
+      let weak = null;
+      for (const v of c.units) if (v.alive && v.side === 'vill' && !v.hidden && v.hp < (u.lvl >= 3 ? 0.6 : 0.5) * v.maxhp && d2(u, v) < (d.range + 0.05) ** 2) { weak = v; break; }
+      if (c.rng() < 0.05) { emit(c, { t: 'hit', to: weak || tgt, dmg: 0, tag: 'errore I tipo' }); c.flags.neymanMiss = (c.flags.neymanMiss || 0) + 1; return; }
+      if (weak) { tgt = weak; dmg = 14; c.flags.neymanHit = (c.flags.neymanHit || 0) + 1; } else dmg = 3;
+    } else if (u.type === 'bayes') {
+      u.learn = u.learn || {}; const k = u.learn[tgt.type] || 0;
+      const pr = u.lvl >= 3 ? 5 : 3; dmg = Math.min(12, pr + 1.5 * k); u.learn[tgt.type] = k + 1;
+      c.flags.bayesMax = Math.max(c.flags.bayesMax || 0, dmg);
+    } else if (u.type === 'quant') {
+      const fr = tgt.hp / tgt.maxhp; dmg = (fr > 0.9 || fr < 0.2) ? 10 : (u.lvl >= 3 ? 5 : 4); if (dmg === 10) c.flags.quant = (c.flags.quant || 0) + 1;
+    } else dmg = d.roll(u, c, f);
+    if (u.bias > 0) { dmg -= 2; c.flags.biased = (c.flags.biased || 0) + 1; }
+    applyDamage(c, u, tgt, Math.max(0, dmg) * u.dmul, u.bias > 0 ? 'distorto' : null);
+    return;
+  }
+  if (DEF[u.type].boss && has(c, 'hero', 'lovelace') && c.t >= (c.loveT || 0)) {
+    c.loveT = c.t + 4; c.flags.lovelace = (c.flags.lovelace || 0) + 1;
+    emit(c, { t: 'text', u, msg: 'Programmato: colpo a vuoto!' }); return;
+  }
+  switch (u.type) {
+    case 'comodo':
+      applyDamage(c, u, tgt, d.roll(u, c) * u.dmul);
+      if (has(c, 'hero', 'estrazione') || c.t < (c.immuneUntil || 0)) { if (!c.flags.biasBlocked) emit(c, { t: 'text', u: tgt, msg: 'Immune: estrazione casuale' }); c.flags.biasBlocked = 1; }
+      else tgt.bias = 4;
+      break;
+    case 'trilussa': {
+      applyDamage(c, u, tgt, 9 * u.dmul);
+      let o = null, best = 1e9;
+      for (const v of c.units) if (v.alive && v.side === 'hero' && v !== tgt) { const q = d2(v, u); if (q < best) { best = q; o = v; } }
+      if (o) emit(c, { t: 'hit', to: o, dmg: 0, tag: 'media' });
+      c.flags.trilussa = 1;
+      break;
+    }
+    case 'phacker': {
+      const bonf = has(c, 'hero', 'bonferroni');
+      emit(c, { t: 'volley', u, to: tgt });
+      applyDamage(c, u, tgt, (19 * 0.15 + (bonf ? 0.5 : 10)) * u.dmul, bonf ? 'corretto' : 'p<0,05');
+      if (bonf) c.flags.bonfSaved = 1; else c.flags.phack = 1;
+      break;
+    }
+    case 'cauchy': {
+      const dmg = d.roll(u, c) * u.dmul;
+      if (dmg > 15) c.flags.cauchyBig = Math.max(c.flags.cauchyBig || 0, dmg);
+      applyDamage(c, u, tgt, dmg, dmg > 15 ? 'coda' : null);
+      break;
+    }
+    case 'hydra': {
+      // ogni testa morde un eroe diverso
+      const hs = c.units.filter(v => v.alive && v.side === 'hero' && !(v.hidden > 0)).sort((a, b) => d2(a, u) - d2(b, u)).slice(0, u.heads || 3);
+      emit(c, { t: 'heads', u, tos: hs });
+      hs.forEach(v => applyDamage(c, u, v, d.roll(u, c) * u.dmul * 1.5, 'boss'));
+      break;
+    }
+    case 'digest': {
+      const hs = c.units.filter(v => v.alive && v.side === 'hero').sort((a, b) => d2(a, u) - d2(b, u)).slice(0, 8);
+      hs.forEach(v => applyDamage(c, u, v, d.roll(u, c) * u.dmul * 1.8, 'boss'));
+      break;
+    }
+    case 'sciame': applyDamage(c, u, tgt, d.roll(u, c) * u.dmul * (has(c, 'hero', 'reff') ? 1 : c.clanFx[u.clan || 0])); c.flags.sciame = 1; break;
+    case 'confondente': {
+      applyDamage(c, u, tgt, d.roll(u, c) * u.dmul);
+      if (!c.tested && !has(c, 'hero', 'snow')) {
+        let o = null, best = 1e9;
+        for (const v of c.units) if (v.alive && v.side === 'hero' && v !== tgt) { const q = d2(v, tgt); if (q < best) { best = q; o = v; } }
+        if (o) { tgt.linked = o; o.linked = tgt; tgt.linkUntil = o.linkUntil = c.t + 6; emit(c, { t: 'link', a: tgt, b: o }); }
+      }
+      break;
+    }
+    case 'ladro': {
+      let w = null, wh = 1e9;
+      for (const v of c.units) if (v.alive && v.side === 'hero' && v.hp < wh) { wh = v.hp; w = v; }
+      const k = has(c, 'hero', 'cv') ? 0.5 : 1;
+      if (w) { applyDamage(c, u, w, d.roll(u, c) * u.dmul * k); c.flags.ladro = (c.flags.ladro || 0) + 1; }
+      break;
+    }
+    case 'biasalgo': {
+      const k = c.fair ? 1 : (DEF[tgt.type].range >= 0.1 ? 1.5 : 0.7);
+      applyDamage(c, u, tgt, d.roll(u, c) * u.dmul * k, c.fair ? null : (k > 1 ? 'discriminato' : null));
+      if (!c.fair) c.flags.biasalgo = (c.flags.biasalgo || 0) + 1;
+      break;
+    }
+    default:
+      if (DEF[u.type].boss) {
+        // i boss colpiscono forte e travolgono anche chi sta vicino al bersaglio
+        applyDamage(c, u, tgt, d.roll(u, c) * u.dmul * 1.8, 'boss');
+        for (const v of c.units) if (v.alive && v.side === 'hero' && v !== tgt && d2(v, tgt) < 0.008) applyDamage(c, u, v, d.roll(u, c) * u.dmul * 0.8);
+      } else applyDamage(c, u, tgt, d.roll(u, c) * u.dmul);
+  }
+}
+
+function step(c) {
+  if (c.over) return;
+  const dt = c.dt; c.t += dt;
+  while (c.casts && c.casts.length && c.casts[0].t <= c.t) castSpell(c, c.casts.shift().kind);
+  for (const u of c.units) {
+    if (!u.alive) continue;
+    const d = DEF[u.type];
+    if (u.bias > 0) u.bias -= dt;
+    if (u.hidden > 0) { u.hidden -= dt; continue; }
+    u.rt -= dt;
+    if (!u.tgt || !u.tgt.alive || u.tgt.hidden > 0 || u.rt <= 0) {
+      let best = 1e9, t = null;
+      const blind = u.side === 'hero' && d.range >= 0.1 && !has(c, 'hero', 'bayes');
+      for (const v of c.units) if (v.alive && v.side !== u.side && !(v.hidden > 0) && !(blind && v.type === 'scatola')) { const q = d2(u, v); if (q < best) { best = q; t = v; } }
+      u.tgt = t; u.rt = 0.3 + c.rng() * 0.2;
+      if (!t) { if (blind && has(c, 'vill', 'scatola')) c.flags.blackbox = 1; continue; }
+    }
+    const tgt = u.tgt;
+    const dx = tgt.x - u.x, dy = tgt.y - u.y, D = Math.hypot(dx, dy);
+    const reach = d.range + (u.size + tgt.size) * 0.3;
+    if (D > reach) {
+      const s = Math.min(d.spd * dt, D - reach * 0.9);
+      u.x += dx / D * s; u.y += dy / D * s; u.mv = 1;
+      u.cd = Math.max(u.cd - dt, 0);
+    } else {
+      u.mv = 0;
+      u.cd -= dt;
+      if (u.cd <= 0) { u.cd = d.cd * (0.9 + c.rng() * 0.2); attack(c, u, tgt); }
+    }
+  }
+  // separazione con griglia
+  const cell = 0.05, grid = new Map();
+  for (const u of c.units) if (u.alive) { const k = ((u.x / cell) | 0) * 1000 + ((u.y / cell) | 0); (grid.get(k) || grid.set(k, []).get(k)).push(u); }
+  for (const u of c.units) {
+    if (!u.alive) continue;
+    const gx = (u.x / cell) | 0, gy = (u.y / cell) | 0;
+    for (let ix = -1; ix <= 1; ix++) for (let iy = -1; iy <= 1; iy++) {
+      const L = grid.get((gx + ix) * 1000 + gy + iy); if (!L) continue;
+      for (const v of L) {
+        if (v.uid <= u.uid) continue;
+        const min = (u.size + v.size) * 0.42, dx = u.x - v.x, dy = u.y - v.y, dd = Math.hypot(dx, dy);
+        if (dd < min) { const p = (min - (dd || 0.001)) * 0.25, nx = dd ? dx / dd : 1, ny = dd ? dy / dd : 0; u.x += nx * p; u.y += ny * p; v.x -= nx * p; v.y -= ny * p; }
+      }
+    }
+  }
+  for (const u of c.units) if (u.alive) { u.y = Math.min(FIELD.bottom, Math.max(FIELD.top, u.y)); const [a, b] = xLim(u.y, 0.03); u.x = Math.min(b, Math.max(a, u.x)); }
+  if (has(c, 'hero', 'tlc')) {
+    const heal = 1.2 * (c.count.hero.tlc) * dt;
+    let w = null, wr = 1;
+    for (const u of c.units) if (u.alive && u.side === 'hero' && u.hp / u.maxhp < wr) { wr = u.hp / u.maxhp; w = u; }
+    if (w) w.hp = Math.min(w.maxhp, w.hp + heal * 4);
+  }
+  for (const u of c.units) if (u.alive && u.type === 'albero') { const g = 1 + 0.03 * dt; u.maxhp *= g; u.hp *= g; u.dmul *= g; }
+  if (has(c, 'hero', 'nightingale')) for (const n of c.units) if (n.alive && n.type === 'nightingale')
+    for (const u of c.units) if (u.alive && u.side === 'hero' && u.hp < u.maxhp && d2(u, n) < 0.04) u.hp = Math.min(u.maxhp, u.hp + 2 * dt);
+  if (has(c, 'hero', 'snow') && c.t >= (c.snowT || 0)) {
+    c.snowT = c.t + 3; let b = null;
+    for (const v of c.units) if (v.alive && v.side === 'vill' && !(v.hidden > 0) && (!b || v.hp > b.hp)) b = v;
+    if (b) { b.marked = c.t + 3; c.flags.snow = 1; emit(c, { t: 'text', u: b, msg: 'Trovata la causa!' }); }
+  }
+  for (const u of c.units) if (u.alive && u.type === 'hydra') {
+    if (u.heads === undefined) { u.heads = 3; u.headT = c.t + 5; }
+    if (c.t >= u.headT) { u.headT += 5; if (u.heads < 8) { u.heads++; c.flags.hydraMax = Math.max(c.flags.hydraMax || 0, u.heads); emit(c, { t: 'text', u, msg: 'Nuova dimensione!' }); } }
+  }
+  if (any3(c, 'kaplan')) for (const u of c.units) if (u.alive && u.side === 'hero' && u.hp < u.maxhp) u.hp = Math.min(u.maxhp, u.hp + 0.4 * dt);
+  const nh = Object.values(c.count.hero).reduce((a, b) => a + b, 0), nv = Object.values(c.count.vill).reduce((a, b) => a + b, 0);
+  if (!nh || !nv || c.t >= MAX_T) {
+    c.over = true;
+    if (!nh) c.winner = 'vill';
+    else if (!nv) c.winner = 'hero';
+    else {
+      const frac = s => { let a = 0, b = 0; for (const u of c.units) if (u.side === s && !u.half) { b += u.maxhp; } for (const u of c.units) if (u.side === s && u.alive) a += u.hp; return a / b; };
+      c.winner = frac('hero') >= frac('vill') ? 'hero' : 'vill'; c.timeout = true;
+    }
+  }
+}
+
+function simulate(H, V, seed, casts) {
+  const c = newBattle(H, V, mulberry32(seed), 1 / 15);
+  c.casts = (casts || []).map(x => ({ ...x }));
+  c.events = null;
+  while (!c.over) step(c);
+  return c.winner;
+}
+if (typeof module !== 'undefined') module.exports = { BAL, CHAMP, setField, ACTS, SPELLS, castSpell, DEF, HERO_TYPES, VILL_TYPES, simulate, newBattle, step };
+
+// ===== Classifica condivisa e profilo online (capacità db e user della piattaforma) =====
+const Online = (() => {
+  let db = null, user = null, uid = null, ready = false, saveT = null;
+  const withTimeout = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(null), ms))]);
+  async function init(onProfile) {
+    if (!window.claude || !window.claude.use) return false;
+    try {
+      [db, user] = await withTimeout(Promise.all([window.claude.use('db'), window.claude.use('user')]), 15000) || [null, null];
+      if (!db || !user) return false;
+      uid = await user.id();
+      if (!uid) return false;
+      ready = true;
+      // il profilo privato segue il giocatore su ogni dispositivo
+      try {
+        const snap = await withTimeout(db.collection('data/users/' + uid).doc('profilo').get(), 10000);
+        if (snap && snap.exists && onProfile) onProfile(snap.data());
+      } catch (e) {}
+      return true;
+    } catch (e) { ready = false; return false; }
+  }
+  function save() {
+    if (!ready || typeof P === 'undefined' || !P) return;
+    clearTimeout(saveT);
+    saveT = setTimeout(async () => {
+      try {
+        await db.collection('data/users/' + uid).doc('profilo').set(JSON.parse(JSON.stringify(P)));
+        if (P.anon) { if (P.inBoard) { await db.doc('classifica/' + uid).delete(); P.inBoard = false; } }
+        else if (P.nome) { P.inBoard = true; await db.doc('classifica/' + uid).set({ uid, nome: String(P.nome).slice(0, 18), coppe: P.coppe | 0, vinte: P.vinte | 0, partite: P.partite | 0, atto: P.maxAct | 0, t: Date.now() }); }
+      } catch (e) {}
+    }, 400);
+  }
+  async function board() {
+    if (!ready) return null;
+    try {
+      const q = await withTimeout(db.collection('classifica').orderBy('coppe', 'desc').limit(100).get(), 10000);
+      if (!q) return null;
+      return { me: uid, rows: q.docs.map(d => ({ id: d.id || (d.data() || {}).uid, ...d.data() })) };
+    } catch (e) { return null; }
+  }
+  // un nome è già preso se un altro account lo usa in classifica (maiuscole e spazi non contano)
+  async function nameTaken(name) {
+    const b = await board(); if (!b) return false;
+    const k = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    return b.rows.some(r => r.id !== b.me && k(r.nome) === k(name));
+  }
+  async function wipe() { if (!ready) return; try { await db.doc('classifica/' + uid).delete(); } catch (e) {} }
+  return { init, save, board, nameTaken, wipe, ready: () => ready };
+})();
+
+// ===== Interfaccia =====
+const $ = s => document.querySelector(s);
+const IMG = t => `assets/${t}.png`;
+const MULT = [1, 1, 2, 2, 3, 3, 4, 4];
+const DIFF = { facile: { scale: 1.15, smart: 0, label: 'Facile' }, normale: { scale: 1.25, smart: 0.5, label: 'Normale' }, difficile: { scale: 1.3, smart: 1, label: 'Difficile' } };
+let diff = 'normale';
+const ACT_K = { 1: 1, 2: 0.9, 3: 0.85, 4: 0.85 };
+const vscale = () => DIFF[diff].scale * ACT_K[G ? G.act : act];
+const N_SIM = 100;
+const LIVES = 4;
+const sprites = {};
+for (const t of Object.keys(DEF)) { const im = new Image(); im.src = IMG(t); sprites[t] = im; }
+// l'Idra si disegna a pezzi: corpo, colli e una testa ripetuta, così le teste possono spuntare e cadere
+for (const k of ['hydra_body', 'hydra_head']) { const im = new Image(); im.src = `assets/${k}.png`; sprites[k] = im; }
+const HY_ANG = [-15, -62, 62, -35, 35, -85, 85, 15];   // posizione di ogni testa sul ventaglio (gradi dalla verticale)
+function drawHydra(u, w, h, T, dtf, ax, ay, sxy) {
+  const body = sprites.hydra_body, head = sprites.hydra_head;
+  if (!body.naturalWidth || !head.naturalWidth) return false;
+  const n = u.heads || 3;
+  u.hv = u.hv || HY_ANG.map((_, i) => (i < n ? 1 : 0));
+  for (let i = 0; i < 8; i++) u.hv[i] += ((i < n ? 1 : 0) - u.hv[i]) * Math.min(1, dtf * 4);
+  const kx = w / 385, ky = h / 420, P = (x, y) => [-w / 2 + x * kx, -h * 0.98 + y * ky];
+  const hw = 104 * kx, hh = hw * head.naturalHeight / head.naturalWidth;
+  const slots = HY_ANG.map((a, i) => {
+    const r = a * Math.PI / 180, g = u.hv[i];
+    const bx = 170 + Math.max(-35, Math.min(35, a * 0.5)), by = 268;
+    const tx = Math.max(40, Math.min(345, 170 + 150 * Math.sin(r))), ty = 250 - 190 * Math.cos(r) + Math.sin(T * 2.2 + i * 1.3) * 5;
+    return { a, g, bx, by, hx: bx + (tx - bx) * g, hy: by + (ty - by) * g, left: a < 0 };
+  }).filter(s => s.g > 0.03);
+  // colli, dietro al corpo
+  for (const s of slots) {
+    const [x0, y0] = P(s.bx, s.by), jx = s.hx + (s.left ? 34 : -34) * s.g, [x1, y1] = P(jx, s.hy + 6), [cx, cy] = P(s.bx, s.hy + 40);
+    const neck = (col, lw, dash) => { ctx.strokeStyle = col; ctx.lineWidth = lw * kx * Math.max(0.4, s.g); ctx.setLineDash(dash ? [10 * kx, 8 * kx] : []); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(cx, cy, x1, y1); ctx.stroke(); };
+    neck('#17121f', 46); neck('#57535f', 38); neck('#7d7889', 13); neck('rgba(190,120,255,.85)', 3, true);
+  }
+  ctx.setLineDash([]);
+  { const [x, y] = P(0, 240); ctx.drawImage(body, x, y, 385 * kx, 180 * ky); }
+  // teste davanti; si ricorda dove sono le bocche, da cui partono le sfere rosse
+  u.mouths = [];
+  for (const s of slots) {
+    const [x, y] = P(s.hx, s.hy), sc = Math.max(0.15, s.g);
+    if (s.g > 0.5) u.mouths.push([ax + (x + (s.left ? -1 : 1) * hw * 0.4 * sc) * sxy[0], ay + (y + hh * 0.18 * sc) * sxy[1]]);
+    ctx.save(); ctx.translate(x, y); ctx.scale(s.left ? sc : -sc, sc); ctx.rotate((s.left ? 1 : -1) * s.a * Math.PI / 180 * 0.15);
+    ctx.drawImage(head, -hw / 2, -hh / 2, hw, hh); ctx.restore();
+  }
+  return true;
+}
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const rnd = a => a[Math.floor(Math.random() * a.length)];
+const short = t => ({ estrazione: 'Cavalieri', mediana: 'Mediana', media: 'Arcieri', bonferroni: 'Bonferroni', foresta: 'Foresta', tlc: 'Monaco TLC',
+  comodo: 'Comodo', kaplan: 'Kaplan-Meier', cox: 'Cox', cv: 'Cross-validation', reg: 'Regolarizzazione', quant: 'Quantilica', reff: 'Effetti casuali', confondente: 'Confondente', collider: 'Collider', immortale: 'Tempo Immortale', senno: 'Senno di Poi', nonph: 'Titano', albero: 'Albero Solitario', copione: 'Copione', ladro: 'Ladro di Dati', specchio: 'Bias di Conferma', fisher: 'Fisher', kpearson: 'Pearson', neyman: 'Neyman', bayes: 'Bayes', muriel: 'Muriel Bristol', censura: 'Censura', sciame: 'Sciame', scatola: 'Scatola Nera', biasalgo: 'Bias Algoritmico', goodhart: 'Goodhart', hydra: 'Idra', trilussa: 'Pollo', phacker: 'P-Hacker', cauchy: 'Cauchy', overfitting: 'Overfitting', simpson: 'Simpson', outlier: 'Outlier', digest: 'Gigante' })[t];
+
+let G = null;
+// ---------- profilo: coppe, collezione, sblocchi (salvato nel browser) ----------
+const BASE_HEROES = ['estrazione', 'mediana', 'media', 'bonferroni', 'foresta', 'tlc'];
+const UNLOCK_AT = { kpearson: 200, fisher: 300, bayes: 400, neyman: 500 };
+const RANKS = [[0, 'Matricola'], [50, 'Studente'], [150, 'Laureando'], [250, 'Dottorando'], [500, 'Ricercatore'], [2000, 'Professore']];
+const LV_NEED = [0, 0, 4, 10, 20, 40]; // copie necessarie per arrivare al livello 2..5
+let P = null;
+function loadP() {
+  try { P = JSON.parse(localStorage.getItem('scontro-profilo') || 'null'); } catch (e) { P = null; }
+  if (!P) P = { coppe: 0, partite: 0, vinte: 0, cards: {} };
+  if (!P.maxAct) { let a2 = false; try { a2 = localStorage.getItem('scontro-atto2') === '1'; } catch (e) {} P.maxAct = a2 ? 2 : 1; }
+  if (P.nome === undefined) P.nome = '';
+  for (const t of HERO_TYPES) P.cards[t] = P.cards[t] || { lvl: 1, copie: 0 };
+}
+function saveP() { try { localStorage.setItem('scontro-profilo', JSON.stringify(P)); } catch (e) {} Online.save(); }
+loadP();
+const isUnlocked = t => DEF[t].act ? P.maxAct >= DEF[t].act : (!UNLOCK_AT[t] || P.coppe >= UNLOCK_AT[t]);
+const lockTxt = t => DEF[t].act ? `con l'Atto ${ROMAN[DEF[t].act]}` : `a ${UNLOCK_AT[t]} coppe`;
+const rankOf = c => RANKS.filter(r => c >= r[0]).pop()[1];
+const cardMul = t => 1 + 0.04 * ((P.cards[t] || { lvl: 1 }).lvl - 1);
+// l'esercito che va in campo porta con sé il livello permanente delle carte della collezione
+const heroArmy = arr => arr.filter(g => g.n > 0).map(g => ({ ...g, scale: cardMul(g.type) }));
+function spellIcon(k, w = '100%') { return `<img src="assets/sp_${k}.png" alt="${SPELLS[k].name}" style="width:${w};display:block">`; }
+
+
+// ---------- HUD ----------
+function hearts(n, c) { return `<span>${'♥'.repeat(n)}</span><span style="opacity:.3">${'♥'.repeat(LIVES - n)}</span>`; }
+function hud() {
+  $('#hH').innerHTML = hearts(G.lives.hero); $('#hV').innerHTML = hearts(G.lives.vill);
+  $('#rnd').textContent = 'Round ' + G.round;
+}
+
+// ---------- mazzo ----------
+let deckSel = [], detailT = null, vDeck = [], act = 1;
+const DIFF_TXT = {
+  facile: 'Facile: i cattivi scelgono le loro carte a caso, e ogni loro unità è un po\' più debole.',
+  normale: 'Normale: a ogni scelta, una volta su due i cattivi ragionano. Provano ciascuna delle tre carte che hanno in mano in 8 scontri simulati contro il tuo esercito di quel momento e tengono quella con cui vincono più spesso. L\'altra volta scelgono a caso.',
+  difficile: 'Difficile: i cattivi ragionano a ogni scelta. Provano tutte e tre le carte in 8 scontri simulati contro il tuo esercito e prendono sempre quella che ti mette più in difficoltà. Le loro unità sono anche un po\' più forti.',
+};
+function diffText() { $('#diffNote').textContent = DIFF_TXT[diff]; }
+const ROMAN = ['', 'I', 'II', 'III', 'IV'];
+function lockActs() {
+  if (act > P.maxAct) act = P.maxAct;
+  document.querySelectorAll('#acts button').forEach(b => {
+    const a = +b.dataset.a, ok = a <= P.maxAct;
+    b.disabled = !ok; b.textContent = ok ? ACTS[a].name : `Atto ${ROMAN[a]} · bloccato`;
+    b.classList.toggle('on', a === act);
+  });
+  $('#actNote').textContent = P.maxAct < 4 ? `L'Atto ${ROMAN[P.maxAct + 1]} si sblocca vincendo una partita dell'Atto ${ROMAN[P.maxAct]}.` : '';
+}
+function openDeck() {
+  deckSel = []; lockActs(); vDeck = shuffle([...ACTS[act].pool]).slice(0, 4); setArena(); diffText();
+  renderDeck(); $('#deck').classList.add('on');
+}
+function setArena() { $('#arena').style.backgroundImage = `url(${ACTS[act].arena})`; setField(act); }
+function ccHTML(t, cls = '') {
+  const d = DEF[t];
+  if (d.side === 'hero') {
+    if (!isUnlocked(t)) return `<div class="cc locked" data-t="${t}"><b class="n">🔒</b><img src="${IMG(t)}" alt=""><span>${d.name}<br>${lockTxt(t)}</span></div>`;
+    const pc = P.cards[t], need = LV_NEED[pc.lvl + 1];
+    return `<div class="cc ${cls}" data-t="${t}"><b class="n">liv ${pc.lvl}</b><img src="${IMG(t)}" alt=""><span>${d.name}</span>${need ? `<i class="prog"><i style="width:${Math.min(100, pc.copie / need * 100)}%"></i></i>` : '<i class="prog max"></i>'}</div>`;
+  }
+  return `<div class="cc ${cls}" data-t="${t}"><b class="n">×${d.count}</b><img src="${IMG(t)}" alt=""><span>${d.name}</span></div>`;
+}
+function renderDeck() {
+  $('#deckTop').innerHTML = [0, 1, 2, 3].map(i => deckSel[i] ? ccHTML(deckSel[i], 'sel') : '<div class="slot"></div>').join('');
+  $('#coll').innerHTML = HERO_TYPES.map(t => ccHTML(t, deckSel.includes(t) ? 'in' : '')).join('');
+  $('#vdeck').innerHTML = vDeck.map(t => ccHTML(t)).join('');
+  const next = Object.entries(UNLOCK_AT).filter(([t, c]) => P.coppe < c).sort((a, b) => a[1] - b[1])[0];
+  $('#profile').innerHTML = `<b class="pn"></b> · <b>🏆 ${P.coppe} coppe</b> · ${rankOf(P.coppe)} · ${P.vinte} vittorie su ${P.partite}${next ? `<br><small>A ${next[1]} coppe si sblocca ${DEF[next[0]].name}</small>` : ''}<br><button class="lnk" id="bRen">cambia nome</button> · <button class="lnk" id="bBoard1">classifica</button> · <button class="lnk" id="bGloss1">come funziona</button> · <button class="lnk" id="bReset">ricomincia da zero</button>`;
+  $('#profile .pn').textContent = P.anon ? 'Anonimo' : (P.nome || 'Senza nome');
+  $('#bRen').textContent = P.anon ? 'scegli un nome ed entra in classifica' : 'cambia nome o gioca in anonimo';
+  $('#bPlay').disabled = deckSel.length < 4;
+  $('#deckSub').textContent = deckSel.length < 4 ? `Scegli 4 eroi (${deckSel.length}/4). Tocca una carta per leggerla.` : 'Mazzo completo. Leggi le carte dei cattivi e poi vai in battaglia.';
+}
+function showDetail(t) {
+  detailT = t; const d = DEF[t], hero = d.side === 'hero';
+  const inDeck = deckSel.includes(t);
+  const locked = hero && !isUnlocked(t), pc = hero ? P.cards[t] : null;
+  $('#detail').innerHTML = `<button class="x" id="dx">✕</button>
+    <div class="hd"><img src="${IMG(t)}" alt=""><div><h3>${d.full || d.name}</h3>${d.concept ? `<div class="cpt">${d.concept}</div>` : ''}</div></div>
+    <div class="stats">
+      <div class="st">Salute<b>${Math.round(d.hp * (BAL[t] || 1))}</b></div><div class="st">Danno<b>${hero ? d.dmg : '—'}</b></div>
+      <div class="st">Portata<b>${d.range < 0.1 ? 'Corpo a corpo' : 'A distanza'}</b></div><div class="st">Velocità d'attacco<b>${fmt(d.cd)} s</b></div>
+      <div class="st">Copie per carta<b>×${d.count}</b></div><div class="st">Velocità<b>${d.spd >= 0.1 ? 'Rapida' : d.spd >= 0.06 ? 'Media' : 'Lenta'}</b></div>
+      <div class="st" style="grid-column:span 2">Posizione in campo<b>${LINE_NAME[lineOf(t)]}</b></div>
+      <div class="st" style="grid-column:span 2">Potenziamenti<b style="font-weight:400">UP: +25% a vita e danni. UP★ solo sulle unità che hanno già avuto il primo UP</b></div>
+    </div>
+    <div class="ab"><b>Abilità.</b> ${d.ability}</div>
+    ${d.up3 ? `<div class="ab" style="margin-top:1.6cqw"><b>Potenziamenti.</b> Il primo UP aggiunge il 25% di salute e danno. Il secondo, che vale solo per le unità che hanno già avuto il primo, sblocca il potenziamento statistico <i>${d.up3}</i>: ${d.up3d}</div>` : ''}
+    ${hero && !inDeck && d.rival && deckSel.includes(d.rival) ? `<div class="ab" style="margin-top:2cqw;background:#ffd6d6"><b>Rivali.</b> ${d.name} e ${DEF[d.rival].name} non stanno nello stesso mazzo: togli prima ${DEF[d.rival].name}.</div>` : ''}
+    ${pc ? `<div class="ab" style="margin-top:1.6cqw"><b>Nella tua collezione.</b> Livello ${pc.lvl} su 5: le unità hanno il ${Math.round((cardMul(t) - 1) * 100)}% in più di salute e danno in ogni partita. ${LV_NEED[pc.lvl + 1] ? `Copie raccolte: ${pc.copie} su ${LV_NEED[pc.lvl + 1]} per il livello ${pc.lvl + 1}. Le copie si trovano nei forzieri di fine partita.` : 'Livello massimo raggiunto.'}</div>` : ''}
+    ${locked ? `<div class="ab" style="margin-top:1.6cqw;background:#e5dcff"><b>Bloccato.</b> Si sblocca ${lockTxt(t)}. ${DEF[t].act ? '' : `Adesso hai ${P.coppe} coppe.`}</div>` : ''}
+    ${hero && !locked ? `<div class="row"><button class="btn ${inDeck ? 'or' : ''}" id="dTog" ${!inDeck && (deckSel.length >= 4 || (d.rival && deckSel.includes(d.rival))) ? 'disabled' : ''}>${inDeck ? 'Togli dal mazzo' : 'Metti nel mazzo'}</button></div>` : ''}`;
+  $('#detail').classList.add('on');
+}
+$('#deck').addEventListener('click', e => {
+  if (e.target.id === 'dx') { $('#detail').classList.remove('on'); return; }
+  if (e.target.id === 'dTog' && !isUnlocked(detailT)) return;
+  if (e.target.id === 'dTog') {
+    const i = deckSel.indexOf(detailT);
+    if (i >= 0) deckSel.splice(i, 1); else if (deckSel.length < 4) deckSel.push(detailT);
+    $('#detail').classList.remove('on'); renderDeck(); return;
+  }
+  const c = e.target.closest('.cc'); if (c) showDetail(c.dataset.t);
+});
+$('#acts').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return; act = +b.dataset.a;
+  document.querySelectorAll('#acts button').forEach(x => x.classList.toggle('on', x === b));
+  vDeck = shuffle([...ACTS[act].pool]).slice(0, 4); setArena(); renderDeck();
+});
+$('#diff').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; diff = b.dataset.d;
+  document.querySelectorAll('#diff button').forEach(x => x.classList.toggle('on', x === b));
+  diffText();
+});
+$('#bStart').addEventListener('click', () => { $('#title').classList.remove('on'); if (!P.nome && !P.anon) askName(true); else openDeck(); });
+// ---------- nome utente ----------
+let nameThen = false;
+function askName(thenDeck) {
+  nameThen = thenDeck;
+  $('#nameIn').value = P.nome || '';
+  $('#nameErr').textContent = '';
+  $('#nameOv').classList.add('on');
+  setTimeout(() => $('#nameIn').focus(), 50);
+}
+async function confirmName() {
+  const v = $('#nameIn').value.replace(/\s+/g, ' ').trim().slice(0, 18);
+  if (v.length < 2) { $('#nameErr').textContent = 'Scegli un nome di almeno 2 caratteri.'; return; }
+  if (v.toLowerCase() !== String(P.nome || '').toLowerCase()) {
+    $('#nameErr').textContent = 'Controllo che il nome sia libero…';
+    if (await Online.nameTaken(v)) { $('#nameErr').textContent = `"${v}" è già usato da un altro giocatore in classifica. Scegline un altro.`; return; }
+  }
+  P.nome = v; P.anon = false; saveP();
+  $('#nameOv').classList.remove('on');
+  if (nameThen) openDeck(); else renderDeck();
+}
+$('#bName').addEventListener('click', confirmName);
+$('#bAnon').addEventListener('click', () => {
+  P.anon = true; saveP();
+  $('#nameOv').classList.remove('on');
+  if (nameThen) openDeck(); else renderDeck();
+});
+$('#nameIn').addEventListener('keydown', e => { if (e.key === 'Enter') confirmName(); });
+$('#deck').addEventListener('click', e => {
+  if (e.target.id === 'bRen') askName(false);
+  if (e.target.id === 'bReset') $('#resetOv').classList.add('on');
+  if (e.target.id === 'bBoard1') showBoard();
+  if (e.target.id === 'bGloss1') showGloss();
+});
+// ---------- classifica ----------
+async function showBoard() {
+  const ov = $('#board'), list = $('#boardList'), note = $('#boardNote');
+  ov.classList.add('on'); list.innerHTML = ''; note.textContent = 'Carico la classifica…';
+  const res = await Online.board();
+  let rows = res ? res.rows : [];
+  const me = res ? res.me : 'io';
+  if (!res) {
+    note.textContent = 'La classifica condivisa non è disponibile in questa visualizzazione: vedi solo il tuo punteggio. Si attiva quando il gioco è aperto su claude.ai, con l\'accesso fatto.';
+    rows = [{ id: 'io', nome: P.nome || 'Tu', coppe: P.coppe, vinte: P.vinte, partite: P.partite, atto: P.maxAct }];
+  } else note.textContent = rows.length ? `${rows.length} giocatori in classifica, ordinati per coppe.` : 'Nessuno in classifica per ora: gioca una partita per comparire.';
+  if (P.anon) { note.textContent += ` Stai giocando in anonimo, quindi non compari: hai ${P.coppe} coppe, ${P.vinte} vittorie su ${P.partite} partite.`; rows = rows.filter(r => r.id !== me); }
+  rows.sort((a, b) => (b.coppe - a.coppe) || (b.vinte - a.vinte));
+  const head = document.createElement('tr');
+  ['#', 'Giocatore', 'Grado', 'Coppe', 'Vinte', 'Atto'].forEach(t => { const th = document.createElement('th'); th.textContent = t; head.appendChild(th); });
+  list.appendChild(head);
+  rows.forEach((r, i) => {
+    const tr = document.createElement('tr');
+    if (r.id === me || (!res && r.id === 'io')) tr.className = 'me';
+    [i + 1, r.nome || '—', rankOf(r.coppe | 0), r.coppe | 0, `${r.vinte | 0}/${r.partite | 0}`, ROMAN[r.atto | 0] || 'I'].forEach(v => { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
+    list.appendChild(tr);
+  });
+}
+$('#bBoardX').addEventListener('click', () => $('#board').classList.remove('on'));
+$('#bBoard0').addEventListener('click', showBoard);
+const showGloss = () => { $('#gloss').classList.add('on'); $('#gloss .glossBody').scrollTop = 0; };
+$('#bGloss0').addEventListener('click', showGloss);
+$('#bGlossX').addEventListener('click', () => $('#gloss').classList.remove('on'));
+$('#bBoard2').addEventListener('click', showBoard);
+// collegamento alla classifica condivisa: il profilo online, se più avanti di quello locale, vince
+Online.init(remote => {
+  if (remote && (remote.partite | 0) > (P.partite | 0)) { P = { ...P, ...remote }; for (const t of HERO_TYPES) P.cards[t] = P.cards[t] || { lvl: 1, copie: 0 }; try { localStorage.setItem('scontro-profilo', JSON.stringify(P)); } catch (e) {} }
+}).then(ok => { if (ok) Online.save(); });
+$('#bPlay').addEventListener('click', () => { $('#deck').classList.remove('on'); newGame(); });
+
+// ---------- partita ----------
+function newGame() {
+  G = { act, round: 1, lives: { hero: LIVES, vill: LIVES }, deck: [...deckSel], vdeck: [...vDeck], army: [], varmy: [], lostLast: null, boss: false, history: [], spells: { bootstrap: 0, randomizza: 0, shrinkage: 0 } };
+  hud(); showIntro();
+}
+// ---------- scheda dell'atto ----------
+const INTRO = {
+  1: { tema: 'Raccolta e descrizione dei dati', testo: 'Nella vecchia biblioteca dell\'università i dati sono raccolti male. C\'è chi pesca solo quello che ha a portata di mano, chi riassume tutto con una media e chi prova venti analisi finché una non risulta significativa. Qui comanda il Gigante del Literary Digest, fatto di milioni di schede: nel 1936 sbagliò la previsione sulle elezioni americane perché il suo campione, enorme, non era casuale.', eroi: ['estrazione', 'mediana', 'bonferroni'] },
+  2: { tema: 'Probabilità e inferenza', testo: 'Al Casinò della Probabilità vince chi conosce il caso e perde chi crede di dominarlo. Muriel Bristol sfida tutti con le sue tazze di tè, la Censura fa sparire i dati scomodi e la Scatola Nera non mostra mai come funziona. In fondo alla sala aspetta Goodhart: quando una misura diventa un obiettivo, smette di misurare.', eroi: ['fisher', 'bayes', 'mediana'] },
+  3: { tema: 'Cause, esperimenti e sopravvivenza', testo: 'La serra sperimentale ricorda i campi di Rothamsted, dove Fisher inventò il disegno degli esperimenti. Qui ogni pianta sembra crescere per una causa, ma il Confondente muove i fili, il Collider crea legami che non esistono e il Tempo Immortale gioca con il tempo di osservazione. Il Titano dei Rischi Non Proporzionali, a metà scontro, cambia natura.', eroi: ['kaplan', 'cox', 'reff'] },
+  4: { tema: 'Modelli e apprendimento automatico', testo: 'Sopra la città, su una piattaforma di vetro, si allenano le macchine. L\'Albero Solitario ha imparato tutto a memoria, il Ladro di Dati ha sbirciato le risposte e il Bias di Conferma ti mostra solo quello che vuoi vedere. Al centro della piattaforma è avvolta l\'Idra della Dimensionalità: a ogni variabile che aggiungi le spunta una testa, e i dati attorno a lei diventano sempre più radi. Vincere qui significa finire il gioco.', eroi: ['cv', 'reg', 'quant'] },
+};
+const CH_SHORT = { nightingale: 'Cura gli eroi vicini.', gosset: 'Con pochi eroi, tutti colpiscono più forte.', snow: 'Spezza i legami del Confondente e segna il cattivo più forte.', lovelace: 'Fa andare a vuoto un colpo del boss ogni 4 secondi.' };
+const BIO = {
+  nightingale: { anni: '1820–1910', testo: 'Infermiera inglese. Durante la guerra di Crimea guidò le infermiere dell\'ospedale militare di Scutari, dove di notte passava tra i letti con una lampada. Raccolse i dati sui soldati morti e li rappresentò con il diagramma a rosa: la maggior parte non moriva per le ferite ma per malattie che l\'igiene avrebbe evitato. Con quei grafici convinse il governo a riformare gli ospedali. Fu la prima donna eletta nella Royal Statistical Society.' },
+  gosset: { anni: '1876–1937', testo: 'Chimico e statistico inglese, lavorava per la birreria Guinness a Dublino. Doveva giudicare la qualità dell\'orzo e del luppolo avendo pochi campioni a disposizione, e i metodi del tempo funzionavano solo con campioni grandi. Nel 1908 pubblicò la distribuzione t, che tiene conto dell\'incertezza in più dei campioni piccoli. La Guinness non voleva che i dipendenti firmassero articoli, così si firmò "Student": per questo oggi parliamo di t di Student.' },
+  snow: { anni: '1813–1858', testo: 'Medico inglese. Nel 1854 a Londra, nel quartiere di Soho, scoppiò un\'epidemia di colera e si pensava che la causa fosse l\'aria malsana. Snow segnò su una mappa le case dei morti e vide che si raccoglievano intorno alla pompa d\'acqua di Broad Street. Convinse le autorità a togliere la maniglia della pompa. Confrontò anche i quartieri serviti da compagnie idriche diverse, e oggi è considerato uno dei padri dell\'epidemiologia.' },
+  lovelace: { anni: '1815–1852', testo: 'Matematica inglese, figlia del poeta Lord Byron. Studiò la macchina analitica progettata da Charles Babbage, un calcolatore meccanico che non fu mai costruito. Nel 1843, nelle note alla traduzione di un articolo su quella macchina, descrisse passo per passo come farle calcolare i numeri di Bernoulli: è considerato il primo programma per computer. Intuì anche che una macchina del genere avrebbe potuto trattare simboli e musica, non soltanto numeri.' },
+};
+function showIntro() {
+  const a = ACTS[G.act], I = INTRO[G.act], ov = $('#intro');
+  ov.style.setProperty('--bg', `url(${a.arena})`);
+  $('#inAct').textContent = a.name; $('#inTema').textContent = I.tema; $('#inTesto').textContent = I.testo;
+  const mini = (t, v) => `<div class="mini ${v ? 'v' : ''} ${DEF[t].boss ? 'boss' : ''}" title="${DEF[t].name}"><img src="${IMG(t)}" alt=""></div>`;
+  $('#inVill').innerHTML = G.vdeck.map(t => mini(t, 1)).join('') + mini(a.boss, 1);
+  $('#inEroi').innerHTML = I.eroi.map(t => mini(t, 0)).join('');
+  $('#inBossN').textContent = DEF[a.boss].name;
+  const ch = CHAMP[G.act];
+  $('#inChamp').innerHTML = `<img src="${IMG(ch)}" alt=""><div><b>${DEF[ch].name}</b> <span>${BIO[ch].anni}</span><p>${BIO[ch].testo}</p><p class="inPow">In gioco: ${DEF[ch].ability}</p></div>`;
+  ov.classList.add('on'); $('#intro .inCard').scrollTop = 0; ov.scrollTop = 0; Sfx.play('banner');
+}
+$('#bIntro').addEventListener('click', () => { $('#intro').classList.remove('on'); startRound(); });
+// l'esercito è un elenco di gruppi {tipo, livello, numero}: unità dello stesso tipo possono avere livelli diversi
+const cnt = (army, t, l) => army.filter(g => g.type === t && (l === undefined || g.lvl === l)).reduce((a, g) => a + g.n, 0);
+function addUnits(army, t, lvl, k) { let g = army.find(a => a.type === t && a.lvl === lvl); if (!g) { g = { type: t, lvl, n: 0 }; army.push(g); } g.n += k; }
+function promote(army, t, from) {
+  const n = cnt(army, t, from); if (!n) return 0;
+  for (let i = army.length - 1; i >= 0; i--) if (army[i].type === t && army[i].lvl === from) army.splice(i, 1);
+  addUnits(army, t, from + 1, n); return n;
+}
+function applyCard(army, c) {
+  if (c.kind === 'spell') { G.spells[c.spell]++; return; }
+  if (c.kind === 'champ') { addUnits(army, c.type, 2, 1); return; }
+  if (c.kind === 'add') addUnits(army, c.type, c.lvl || 1, c.k);
+  else if (c.kind === 'up') promote(army, c.type, 1);
+  else if (c.kind === 'up2') promote(army, c.type, 2);
+  else if (c.kind === 'x2') army.forEach(g => { if (g.type === c.type) g.n *= 2; });
+}
+function makeCards(deck, army, round, bonus, hero) {
+  const types = shuffle([...deck]).slice(0, 3), m = MULT[Math.min(round - 1, MULT.length - 1)];
+  const spellSlot = hero && round >= 2 && Math.random() < (bonus ? 0.6 : 0.35) ? Math.floor(Math.random() * 3) : -1;
+  return types.map((t, i) => {
+    if (i === spellSlot) return { kind: 'spell', spell: rnd(Object.keys(SPELLS)) };
+    const n1 = cnt(army, t, 1), n2 = cnt(army, t, 2), tot = cnt(army, t), up2ok = n2 > 0 && (!hero || DEF[t].up3);
+    const add = (mult, allow2) => {
+      const k = DEF[t].count * m * mult;
+      if (allow2 && n2 + cnt(army, t, 3) > 0 && Math.random() < 0.25) return { type: t, kind: 'add', k: Math.max(1, Math.ceil(k * 0.6)), lvl: 2 };
+      return { type: t, kind: 'add', k, lvl: 1 };
+    };
+    const r = Math.random();
+    if (bonus) {
+      if (tot && r < 0.3) return { type: t, kind: 'x2' };
+      if (up2ok && r < 0.55) return { type: t, kind: 'up2' };
+      if (n1 && r < 0.75) return { type: t, kind: 'up' };
+      return add(2, true);
+    }
+    if (tot && round >= 4 && r < 0.1) return { type: t, kind: 'x2' };
+    if (up2ok && round >= 3 && r < 0.24) return { type: t, kind: 'up2' };
+    if (n1 && round >= 2 && r < 0.4) return { type: t, kind: 'up' };
+    return add(1, round >= 3);
+  });
+}
+function cardLabel(c, plain) {
+  if (c.kind === 'spell') return 'Magia: ' + SPELLS[c.spell].name;
+  if (c.kind === 'champ') return 'Campione: ' + DEF[c.type].name;
+  const n = DEF[c.type].boss ? DEF[c.type].name : short(c.type);
+  if (c.kind === 'add') return `+${c.k} ${n}${c.lvl > 1 ? (plain ? ' (liv 2)' : '<small>già al livello 2</small>') : ''}`;
+  if (c.kind === 'up') return `${n} UP!`;
+  if (c.kind === 'up2') return DEF[c.type].up3 && !plain ? `${n} UP★<small>${DEF[c.type].up3}</small>` : `${n} UP★`;
+  return `${n} ×2`;
+}
+
+// ---------- turni: al primo round si sorteggia chi sceglie per primo, poi sceglie prima chi ha perso ----------
+function startRound() {
+  hud();
+  const first = G.round === 1 ? (Math.random() < 0.5 ? 'hero' : 'vill') : G.lostLast;
+  const second = first === 'hero' ? 'vill' : 'hero';
+  G.turns = [];
+  for (let i = 0; i < 3; i++) G.turns.push({ side: first }, { side: second });
+  G.ti = 0;
+  B = null; shown = {};
+  const tot = G.army.reduce((a, g) => a + g.n, 0) + G.varmy.reduce((a, g) => a + g.n, 0);
+  const st = tot ? Math.min(STAGGER, 1600 / tot) : STAGGER;
+  preview({ st });
+  const msg = G.round === 1 ? (first === 'hero' ? 'Sorteggio: scegli tu per primo' : 'Sorteggio: scelgono prima i cattivi')
+    : (first === 'hero' ? 'Hai perso il round: scegli per primo' : 'I cattivi hanno perso il round: scelgono per primi');
+  showBanner(msg, first === 'hero' ? 'blue' : '', 2200); Sfx.play('banner'); Sfx.music('draft');
+  setTimeout(nextTurn, Math.max(2200, tot ? Math.min(1800, tot * st) + POP : 0));
+}
+function nextTurn() {
+  if (G.ti >= G.turns.length) { $('#draft').classList.remove('on'); return fight(); }
+  const t = G.turns[G.ti];
+  if (t.side === 'hero') showCards(t.bonus);
+  else setTimeout(villTurn, 1000);
+}
+
+// ricostruisce lo schieramento: le unità nuove compaiono una alla volta, le altre restano ferme
+// (scivolano solo se il loro posto nello schieramento è cambiato davvero)
+let shown = {};
+const STAGGER = 110, POP = 380;
+function preview(opts = {}) {
+  const old = B ? B.units.filter(u => u.alive) : [];
+  const oldPos = {}, idx = {};
+  for (const u of old) { const k = u.side + ':' + u.type + ':' + u.lvl; idx[k] = (idx[k] || 0); oldPos[k + ':' + idx[k]++] = u; }
+  links = []; shots = [];
+  B = newBattle(heroArmy(G.army), villArmy(), Math.random);
+  B.events = [];
+  const now = performance.now(), seen = {}, newCount = { hero: 0, vill: 0 };
+  // l'indice di ogni unità segue l'ordine dello schieramento, che non cambia se l'esercito non cambia
+  const fresh = [];
+  for (const u of B.units) {
+    const k = u.side + ':' + u.type + ':' + u.lvl; const i = seen[k] = (seen[k] ?? -1) + 1;
+    const prev = oldPos[k + ':' + i];
+    if (prev && i < (shown[k] || 0)) {
+      u.born = now - POP;
+      if (Math.hypot(prev.x - u.x, prev.y - u.y) < 0.03) { u.x = prev.x; u.y = prev.y; }
+      else u.tw = { fx: prev.x, fy: prev.y, t0: now };
+    } else fresh.push(u);
+  }
+  // le unità nuove compaiono una alla volta, dalla prima linea verso le retrovie
+  fresh.sort((a, b) => a.side === 'hero' ? a.y - b.y : b.y - a.y);
+  for (const u of fresh) u.born = now + (opts.delay || 0) + newCount[u.side]++ * (opts.st || STAGGER);
+  shown = {}; for (const u of B.units) { const k = u.side + ':' + u.type + ':' + u.lvl; shown[k] = (shown[k] || 0) + 1; }
+  updateCount();
+  return newCount;
+}
+function villArmy() { return G.varmy.filter(g => g.n > 0).map(g => ({ ...g, scale: vscale() })); }
+function updateCount() {
+  const n = G.army.reduce((a, g) => a + g.n, 0), v = G.varmy.reduce((a, g) => a + g.n, 0);
+  $('#count').textContent = `Il tuo esercito: ${n} · Cattivi: ${v}`;
+  $('#count').classList.add('on');
+}
+
+function cardHTML(c, i) {
+  if (c.kind === 'spell') { const sp = SPELLS[c.spell]; return `<div class="dc sp" data-i="${i}" style="--sc:${sp.color}"><span class="badge">hai ${G.spells[c.spell]}</span>
+    <div class="pic">${spellIcon(c.spell, '58%')}</div><div class="lab">${cardLabel(c)}</div><div class="spd">${sp.effect}</div></div>`; }
+  const t = c.type;
+  if (c.kind === 'champ') return `<div class="dc champ" data-i="${i}"><span class="badge">campione</span>
+    <div class="pic"><img src="${IMG(t)}" style="height:92%;width:auto;left:50%;top:4%;transform:translateX(-50%)" alt=""></div><div class="lab">${DEF[t].name}</div><div class="spd">${CH_SHORT[t]}</div></div>`;
+  if (c.kind === 'add') {
+    const imgs = Array.from({ length: Math.min(c.k, 3) }, (_, j) => `<img src="${IMG(t)}" style="height:80%;width:auto;left:${4 + j * 24}%;top:${8 + (j % 2) * 8}%" alt="">`).join('');
+    return `<div class="dc ${c.lvl > 1 ? 'add2' : ''}" data-i="${i}"><span class="badge">${c.lvl > 1 ? 'liv 2 ★' : 'liv 1 · base'}</span>
+      <div class="pic">${imgs}</div><div class="lab">${cardLabel(c)}</div>
+      <div class="spd">${c.lvl > 1 ? 'Arrivano già potenziate: +25% di salute e danno.' : 'Unità base, senza potenziamenti.'}</div></div>`;
+  }
+  const img = `<img src="${IMG(t)}" style="height:92%;width:auto;left:50%;top:4%;transform:translateX(-50%)" alt="">`;
+  if (c.kind === 'up') return `<div class="dc up" data-i="${i}"><span class="badge">liv 1 → 2 · ${cnt(G.army, t, 1)} unità</span>
+    <div class="pic">${img}<span class="big">UP</span></div><div class="lab">${cardLabel(c)}</div><div class="spd">+25% di salute e danno alle ${cnt(G.army, t, 1)} unità base di questo tipo.</div></div>`;
+  if (c.kind === 'up2') return `<div class="dc up stat" data-i="${i}"><span class="badge">liv 2 → 3 · ${cnt(G.army, t, 2)} unità</span>
+    <div class="pic">${img}<span class="big">UP★</span></div><div class="lab">${cardLabel(c)}</div><div class="spd">Solo per le ${cnt(G.army, t, 2)} unità che hanno già il primo UP. ${DEF[t].up3d}</div></div>`;
+  return `<div class="dc x2" data-i="${i}"><span class="badge">${cnt(G.army, t)} → ${cnt(G.army, t) * 2}</span>
+    <div class="pic">${img}<span class="big">×2</span></div><div class="lab">${cardLabel(c)}</div></div>`;
+}
+
+function showCards(bonus) {
+  G.offer = makeCards(G.deck, G.army, G.round, bonus, true);
+  // il campione dell'atto arriva quando ti resta una sola vita, una volta per partita
+  if (G.lives.hero === 1 && !G.champUsed && CHAMP[G.act]) G.offer[0] = { kind: 'champ', type: CHAMP[G.act] };
+  $('#cards').classList.toggle('bonus', !!bonus);
+  $('#cards').innerHTML = G.offer.map(cardHTML).join('');
+  const mine = G.turns.filter(t => t.side === 'hero' && !t.bonus), done = G.turns.slice(0, G.ti).filter(t => t.side === 'hero' && !t.bonus).length;
+  $('#prog').innerHTML = (bonus ? 'Scelta extra' : `Scelta ${done + 1}/${mine.length}`) + ' ' + mine.map((_, i) => `<i class="${i < done + (bonus ? 0 : 1) ? 'on' : ''}"></i>`).join('');
+  $('#hint').classList.remove('on');
+  $('#draft').classList.add('on');
+  // modalità facile: se sei sotto di 2 punti o più, il gioco ti suggerisce la carta
+  if (diff === 'facile' && G.lives.vill - G.lives.hero >= 2) setTimeout(suggest, 30);
+}
+function suggest() {
+  const V = villArmy(), seed = Math.floor(Math.random() * 1e9);
+  let best = -1, bp = -1;
+  G.offer.forEach((c, i) => {
+    const H = G.army.map(g => ({ ...g }));
+    let casts = [];
+    if (c.kind === 'spell') casts = [{ t: 10, kind: c.spell }]; else applyCard(H, c);
+    const HH = heroArmy(H); if (!HH.length) return;
+    let w = 0; for (let k = 0; k < 10; k++) if (simulate(HH, V, seed + k, casts) === 'hero') w++;
+    if (w + Math.random() * 0.3 > bp) { bp = w + Math.random() * 0.3; best = i; }
+  });
+  const el = document.querySelector(`.dc[data-i="${best}"]`);
+  if (el) { el.classList.add('sugg'); $('#hint').textContent = `Sei indietro di ${G.lives.vill - G.lives.hero} punti: la carta consigliata è quella illuminata.`; $('#hint').classList.add('on'); }
+}
+$('#cards').addEventListener('click', e => {
+  const el = e.target.closest('.dc'); if (!el || !$('#draft').classList.contains('on')) return;
+  { const cc = G.offer[+el.dataset.i]; if (cc.kind === 'champ') G.champUsed = true; Sfx.play(cc.kind === 'up' ? 'up' : cc.kind === 'up2' || cc.kind === 'champ' ? 'up2' : cc.kind === 'spell' ? 'spellCard' : 'pick'); }
+  G.log = G.log || []; G.log.push({ round: G.round, offer: G.offer.map(c => ({ ...c })), chosen: +el.dataset.i, bonus: G.turns[G.ti].bonus });
+  applyCard(G.army, G.offer[+el.dataset.i]);
+  $('#draft').classList.remove('on');
+  const nc = preview();
+  G.ti++;
+  setTimeout(nextTurn, nc.hero * STAGGER + POP + 150);
+});
+function villTurn() {
+  const t = G.turns[G.ti];
+  let c;
+  if (G.lives.vill === 1 && !G.boss) { c = { type: ACTS[G.act].boss, kind: 'add', k: 1, lvl: 1 }; G.boss = true; }
+  else c = aiChoose(makeCards(G.vdeck, G.varmy, G.round, t.bonus, false));
+  applyCard(G.varmy, c);
+  showBanner((c.type && DEF[c.type].boss ? 'Arriva il boss · ' : '') + cardLabel(c, true)); Sfx.play('villBanner');
+  const nc = preview();
+  G.ti++;
+  setTimeout(nextTurn, nc.vill * STAGGER + POP + 250);
+}
+// l'avversario prova ogni carta in qualche scontro simulato contro il tuo esercito e tiene la migliore
+function aiChoose(opts) {
+  const H = heroArmy(G.army);
+  if (!H.length || Math.random() >= DIFF[diff].smart) return rnd(opts);
+  const seed = Math.floor(Math.random() * 1e9);
+  let best = null, bs = -1;
+  for (const o of opts) {
+    const V = G.varmy.map(g => ({ ...g })); applyCard(V, o);
+    const VV = V.filter(g => g.n > 0).map(g => ({ ...g, scale: vscale() }));
+    let w = 0;
+    for (let i = 0; i < 8; i++) if (simulate(H, VV, seed + i) === 'vill') w++;
+    const sc = w + Math.random() * 0.5;
+    if (sc > bs) { bs = sc; best = o; }
+  }
+  return best;
+}
+let bannerT = null;
+function showBanner(txt, cls = '', ms = 1300) {
+  const b = $('#banner'); b.textContent = txt; b.className = 'on ' + cls;
+  clearTimeout(bannerT); bannerT = setTimeout(() => b.classList.remove('on'), ms);
+}
+
+// ---------- disegno su canvas ----------
+let links = [];
+let B = null, cv = $('#cv'), ctx = cv.getContext('2d'), W = 0, H = 0, fx = [], shots = [], speed = 1, running = false;
+function resize() {
+  const r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+  W = cv.width; H = cv.height;
+}
+new ResizeObserver(resize).observe(cv);
+const px = u => u.x * W, py = u => u.y / ARENA_H * H;
+
+function draw(now) {
+  if (!W) resize();
+  ctx.clearRect(0, 0, W, H);
+  if (B) {
+    const T = now / 1000, dtf = Math.min(0.05, (now - (draw.last || now)) / 1000); draw.last = now;
+    const us = B.units.filter(u => u.alive || (u.fade = (u.fade ?? 1) - dtf * 1.6) > 0).sort((a, b) => a.y - b.y);
+    for (const u of us) {
+      const im = sprites[u.type]; if (!im.complete || !im.naturalWidth) continue;
+      if (u.born && now < u.born) continue;
+      if (u.born && !u.popped) { u.popped = 1; if (now - u.born < 200) Sfx.play(u.side === 'hero' ? 'popHero' : 'popVill'); }
+      // posizione mostrata: interpolata tra due passi della simulazione, oppure in scivolamento dopo un cambio di schieramento
+      const al = B.alpha ?? 1;
+      let ux = u.ox !== undefined ? u.ox + (u.x - u.ox) * al : u.x, uy = u.oy !== undefined ? u.oy + (u.y - u.oy) * al : u.y;
+      if (u.tw) { const k = Math.min(1, (now - u.tw.t0) / 350), e = 1 - (1 - k) ** 3; ux = u.tw.fx + (u.x - u.tw.fx) * e; uy = u.tw.fy + (u.y - u.tw.fy) * e; if (k >= 1) u.tw = null; }
+      const X = ux * W, Y = uy / ARENA_H * H;
+      // camminata morbida: il passo sfuma dentro e fuori, la fase segue il tempo
+      u.walk = (u.walk || 0) + ((u.alive && u.mv ? 1 : 0) - (u.walk || 0)) * Math.min(1, dtf * 8);
+      const wk = u.walk, ph = T * 9 + u.uid * 1.7, br = T * 2.2 + u.uid;
+      const w = u.size * W * 1.6, h = w * im.naturalHeight / im.naturalWidth;
+      let sx = 1, sy = 1, rot = 0, ox = 0, oy = 0;
+      oy = -Math.abs(Math.sin(ph)) * h * 0.06 * wk; rot = Math.sin(ph) * 0.06 * wk;
+      sy = 1 + (1 - wk) * Math.sin(br) * 0.016 - wk * Math.abs(Math.cos(ph)) * 0.03; sx = 1 - (1 - wk) * Math.sin(br) * 0.008;
+      if (u.atkT > 0) { const k = Math.sin(Math.PI * (1 - u.atkT / 0.22)); ox += (u.adx || 0) * w * 0.25 * k; oy += (u.ady || 0) * w * 0.25 * k - k * h * 0.03; sx *= 1 + k * 0.06; u.atkT -= dtf; }
+      if (u.hitT > 0) { ox += Math.sin(u.hitT * 90) * w * 0.04; u.hitT -= dtf; }
+      let pop = 1;
+      if (u.born) { const k = (now - u.born) / POP; if (k < 1) { pop = 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2; sx *= pop; sy *= pop; oy -= (1 - k) * h * 0.2; } }
+      if (!u.alive) { rot = (1 - u.fade) * 1.3 * (u.side === 'hero' ? -1 : 1); sy *= 0.6 + 0.4 * u.fade; }
+      if (u.alive && u.hidden > 0) oy -= Math.sin(T * 4) * h * 0.03;
+      const x = X - w / 2, y = Y - h * 0.98;
+      // ombra disegnata dal gioco: resta a terra e si stringe quando il personaggio salta
+      const fl = ['censura', 'scatola'].includes(u.type) ? 0.7 : 1;
+      const sr = w * 0.36 * Math.max(0.2, pop) * (1 + oy / h * 0.8);
+      ctx.save();
+      ctx.globalAlpha = (u.alive ? (u.hidden > 0 ? 0.15 : 1) : Math.max(0, u.fade)) * 0.55 * fl;
+      const gr = ctx.createRadialGradient(X + ox * 0.3, Y, 0, X + ox * 0.3, Y, sr);
+      gr.addColorStop(0, 'rgba(35,25,50,.85)'); gr.addColorStop(0.6, 'rgba(35,25,50,.45)'); gr.addColorStop(1, 'rgba(35,25,50,0)');
+      ctx.fillStyle = gr; ctx.translate(X + ox * 0.3, Y); ctx.scale(1, 0.32); ctx.beginPath(); ctx.arc(0, 0, sr, 0, 7); ctx.fill();
+      ctx.restore();
+      ctx.save();
+      ctx.globalAlpha = u.alive ? (u.hidden > 0 ? 0.22 : 1) : Math.max(0, u.fade);
+      if (u.bias > 0) { ctx.fillStyle = 'rgba(155,77,255,.45)'; ctx.beginPath(); ctx.ellipse(X, Y, w * 0.5, w * 0.16, 0, 0, 7); ctx.fill(); }
+      if (u.type === 'sciame') ctx.filter = ['none', 'hue-rotate(120deg)', 'hue-rotate(240deg)'][u.clan || 0];
+      if (u.type === 'muriel' && u.alive && B && !B.tested && !has(B, 'hero', 'fisher')) { ctx.strokeStyle = 'rgba(190,120,255,.8)'; ctx.lineWidth = W * 0.006; ctx.beginPath(); ctx.ellipse(X, Y - h * 0.45, w * 0.62, h * 0.55, T * 0.8, 0, 7); ctx.stroke(); }
+      if (u.half) ctx.filter = u.half === 'A' ? 'hue-rotate(40deg) saturate(1.5)' : 'hue-rotate(-70deg) saturate(1.5)';
+      if (u.flash > 0) { ctx.filter = 'brightness(2)'; u.flash -= 1; }
+      ctx.translate(X + ox, Y + oy); ctx.rotate(rot); ctx.scale(sx, sy);
+      if (!(u.type === 'hydra' && drawHydra(u, w, h, T, dtf, X + ox, Y + oy, [sx, sy]))) ctx.drawImage(im, -w / 2, -h * 0.98, w, h);
+      ctx.restore();
+      if (u.alive && u.hp < u.maxhp) {
+        const bw = w * 0.7, bx = X - bw / 2, by = y - H * 0.006;
+        ctx.fillStyle = 'rgba(43,33,64,.8)'; ctx.fillRect(bx, by, bw, H * 0.005);
+        ctx.fillStyle = u.side === 'hero' ? '#5d8cff' : '#f26a74'; ctx.fillRect(bx, by, bw * Math.max(0, u.hp / u.maxhp), H * 0.005);
+      }
+      if (u.alive && u.lvl > 1 && !DEF[u.type].champ) { ctx.fillStyle = u.side === 'vill' ? (u.lvl >= 3 ? '#ff6b8a' : '#ffa0a0') : u.lvl >= 3 ? '#7ff5e0' : '#ffd977'; ctx.font = `700 ${W * 0.022}px Fredoka,sans-serif`; ctx.textAlign = 'center'; ctx.fillText('★'.repeat(u.lvl - 1), X, y - H * 0.009); }
+      if (u.alive && u.type === 'overfitting' && u.memo) {
+        const mi = sprites[u.memo], r = W * 0.03;
+        ctx.save(); ctx.fillStyle = '#fff'; ctx.strokeStyle = '#e0525e'; ctx.lineWidth = W * 0.004;
+        ctx.beginPath(); ctx.arc(X + w * 0.45, y, r, 0, 7); ctx.fill(); ctx.stroke(); ctx.clip();
+        if (mi.complete) ctx.drawImage(mi, X + w * 0.45 - r, y - r, r * 2, r * 2); ctx.restore();
+      }
+    }
+  }
+  // fili del Confondente tra due eroi legati
+  if (B) { links = links.filter(l => B.t < l.until && l.a.alive && l.b.alive && !B.tested); ctx.save(); ctx.strokeStyle = 'rgba(190,120,255,.8)'; ctx.lineWidth = W * 0.004; ctx.setLineDash([W * 0.012, W * 0.008]);
+    for (const l of links) { ctx.beginPath(); ctx.moveTo(px(l.a), py(l.a) - l.a.size * W * 0.6); ctx.quadraticCurveTo((px(l.a) + px(l.b)) / 2, Math.min(py(l.a), py(l.b)) - H * 0.05, px(l.b), py(l.b) - l.b.size * W * 0.6); ctx.stroke(); } ctx.restore(); }
+  // proiettili
+  shots = shots.filter(s => (s.t += 1 / 60) < s.life);
+  for (const s of shots) {
+    const k = s.t / s.life, x = s.ax + (s.bx - s.ax) * k, y = s.ay + (s.by - s.ay) * k;
+    ctx.fillStyle = s.col; ctx.shadowColor = s.col; ctx.shadowBlur = W * 0.02;
+    if (s.big) {
+      // scia e sfera rossa più grande
+      ctx.shadowBlur = W * 0.04; ctx.globalAlpha = 0.45; ctx.beginPath(); ctx.arc(s.ax + (s.bx - s.ax) * Math.max(0, k - 0.15), s.ay + (s.by - s.ay) * Math.max(0, k - 0.15), W * 0.014, 0, 7); ctx.fill();
+      ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(x, y, W * 0.022, 0, 7); ctx.fill();
+      ctx.fillStyle = '#ffd0c0'; ctx.beginPath(); ctx.arc(x, y, W * 0.009, 0, 7); ctx.fill();
+    } else { ctx.beginPath(); ctx.arc(x, y, W * (s.small ? 0.005 : 0.008), 0, 7); ctx.fill(); }
+    ctx.shadowBlur = 0;
+  }
+  // numeri e scritte
+  fx = fx.filter(f => (f.t += 1 / 60) < f.life);
+  ctx.textAlign = 'center';
+  for (const f of fx) {
+    const k = f.t / f.life;
+    ctx.globalAlpha = k < 0.15 ? k / 0.15 : 1 - Math.max(0, (k - 0.5) / 0.5);
+    const y = f.y - k * H * 0.04;
+    ctx.font = `700 ${W * f.sz}px Fredoka,sans-serif`; ctx.lineWidth = W * 0.008; ctx.strokeStyle = '#2b2140'; ctx.fillStyle = f.col;
+    ctx.strokeText(f.txt, f.x, y); ctx.fillText(f.txt, f.x, y);
+    if (f.sub) { ctx.font = `600 ${W * 0.026}px Fredoka,sans-serif`; ctx.lineWidth = W * 0.006; ctx.strokeText(f.sub, f.x, y + W * 0.032); ctx.fillText(f.sub, f.x, y + W * 0.032); }
+    ctx.globalAlpha = 1;
+  }
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+
+function addFx(u, txt, col, sub, sz = 0.04) { if (fx.length > 60) return; fx.push({ x: px(u) + (Math.random() - 0.5) * W * 0.04, y: py(u) - u.size * W * 0.9, txt, col, sub, sz, t: 0, life: 1.1 }); }
+function addShot(a, b, col, small, big, from) { if (shots.length > 120 && !big) return; shots.push({ ax: from ? from[0] : px(a), ay: from ? from[1] : py(a) - a.size * W * 0.5, bx: px(b), by: py(b) - b.size * W * 0.5, col, small, big, t: 0, life: big ? 0.32 : 0.2 }); }
+
+function drain() {
+  const ev = B.events; B.events = [];
+  for (const e of ev) {
+    if (e.t === 'atk') { Sfx.play(e.ranged ? 'shot' : 'swing', e.u.side === 'vill'); const dx = e.to.x - e.u.x, dy = e.to.y - e.u.y, L = Math.hypot(dx, dy) || 1; e.u.atkT = 0.22; e.u.adx = dx / L * (e.ranged ? 0.3 : 1); e.u.ady = dy / L * (e.ranged ? 0.3 : 1); const big = DEF[e.u.type].boss || DEF[e.u.type].champ; if ((e.ranged || big) && e.u.type !== 'hydra') addShot(e.u, e.to, big ? '#ff3030' : e.u.side === 'hero' ? '#fff6c2' : '#c6ff9a', false, big); }
+    else if (e.t === 'heads') { e.tos.forEach((v, i) => { const m = e.u.mouths && e.u.mouths.length ? e.u.mouths[i % e.u.mouths.length] : null; addShot(e.u, v, '#ff3030', false, true, m); }); }
+    else if (e.t === 'volley') { Sfx.play('vial'); for (let i = 0; i < 5; i++) addShot(e.u, { ...e.to, x: e.to.x + (Math.random() - .5) * .05 }, '#9dff6a', true); }
+    else if (e.t === 'hit') {
+      const n = Math.round(e.dmg); e.to.flash = 3; if (e.dmg > 0) e.to.hitT = 0.15;
+      if (['p<0,05', 'coda', 'test esatto'].includes(e.tag)) Sfx.play('crit');
+      else if (['parato', 'non verificata', 'scalfito', 'indicatore'].includes(e.tag)) Sfx.play('parry');
+      else if (['mediana', 'corretto'].includes(e.tag)) Sfx.play('good');
+      else if (e.dmg > 0) Sfx.play('hit');
+      switch (e.tag) {
+        case 'parato': addFx(e.to, '0', '#c3cad6', 'parato'); break;
+        case 'nuovo': if (Math.random() < .4) addFx(e.to, n, '#fff', 'mai visto!'); break;
+        case 'distorto': if (Math.random() < .35) addFx(e.to, n, '#c9a2ff', 'distorto −2', 0.034); break;
+        case 'p<0,05': addFx(e.to, n, '#ffd977', 'p < 0,05!', 0.055); break;
+        case 'corretto': if (Math.random() < .5) addFx(e.to, n, '#8ff0c0', 'Bonferroni'); break;
+        case 'coda': addFx(e.to, n, '#ffd977', 'coda pesante!', 0.06); break;
+        case 'mediana': if (Math.random() < .3) addFx(e.to, '8', '#8ff0c0', 'tagliato a 8'); break;
+        case 'scalfito': if (Math.random() < .3) addFx(e.to, n, '#c3cad6', 'non casuale'); break;
+        case 'media': addFx(e.to, '0', '#c3cad6', 'in media 4,5'); break;
+        case 'non verificata': if (Math.random() < .35) addFx(e.to, n, '#d9b3ff', 'non verificata'); break;
+        case 'test esatto': addFx(e.to, n, '#ffd977', 'test esatto!'); break;
+        case 'messa alla prova': if (Math.random() < .4) addFx(e.to, n, '#ffd977', 'messa alla prova'); break;
+        case 'indicatore': if (Math.random() < .4) addFx(e.to, n, '#c3cad6', 'indicatore truccato'); break;
+        case 'discriminato': if (Math.random() < .3) addFx(e.to, n, '#ff9aa2', 'discriminato'); break;
+        case 'errore I tipo': addFx(e.to, '0', '#c3cad6', 'errore di I tipo'); break;
+        case 'immortale': if (Math.random() < .3) addFx(e.to, '0', '#c3cad6', 'tempo immortale'); break;
+        case 'schivato': if (Math.random() < .4) addFx(e.to, '0', '#c3cad6', 'previsto!'); break;
+        case 'dato nuovo': addFx(e.to, n, '#ffd977', 'dato nuovo!'); break;
+        case 'potato': if (Math.random() < .5) addFx(e.to, n, '#8ff0c0', 'potato'); break;
+        case 'conferma': if (Math.random() < .5) addFx(e.to, Math.round(e.dmg / 0.6 * 2), '#ff9aa2', 'sembra tanto…'); break;
+        case 'collider': addFx(e.to, n, '#ff9aa2', 'collider!'); break;
+        default: if (Math.random() < 0.18) addFx(e.to, n, '#fff', null, 0.032);
+      }
+    } else if (e.t === 'text') { addFx(e.u, e.msg, '#ffd977', null, 0.04); if (/gruppi/.test(e.msg)) Sfx.play('split'); else if (/Censurato/.test(e.msg)) Sfx.play('vanish'); }
+    else if (e.t === 'spell') { spellFx(e.kind, e.msg); Sfx.play('spell', e.kind); }
+    else if (e.t === 'link') { links.push({ a: e.a, b: e.b, until: B.t + 6 }); }
+    else if (e.t === 'die') Sfx.play(e.u.side === 'hero' ? 'dieHero' : 'dieVill');
+  }
+}
+
+// ---------- combattimento ----------
+function fight() {
+  preview();
+  $('#count').classList.remove('on');
+  B.seedH = heroArmy(G.army); B.seedV = villArmy(); B.castLog = [];
+  renderSpellbar();
+  $('#fightTxt').classList.add('on'); Sfx.play('fight'); Sfx.music('battle');
+  setTimeout(() => {
+    $('#fightTxt').classList.remove('on');
+    $('#speed').classList.add('on'); $('#clock').classList.add('on'); $('#spellbar').classList.add('on');
+    let last = performance.now(), acc = 0;
+    const loop = now => {
+      acc += Math.min(0.1, (now - last) / 1000) * speed; last = now;
+      while (acc >= B.dt && !B.over) { for (const u of B.units) { u.ox = u.x; u.oy = u.y; } step(B); acc -= B.dt; }
+      B.alpha = B.over ? 1 : acc / B.dt;
+      drain();
+      $('#clock').textContent = Math.floor(B.t) + ' s';
+      if (B.over) { setTimeout(endRound, 1000); return; }
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  }, 900);
+}
+$('#speed').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  speed = +b.dataset.s;
+  document.querySelectorAll('#speed button').forEach(x => x.classList.toggle('on', x === b));
+});
+
+function renderSpellbar() {
+  const ks = Object.keys(SPELLS);
+  const any = ks.some(k => G.spells[k] > 0);
+  $('#spellbar').innerHTML = any ? '<span class="sl">Magie</span>' + ks.filter(k => G.spells[k] > 0).map(k =>
+    `<button data-k="${k}" title="${SPELLS[k].name}: ${SPELLS[k].effect}">${spellIcon(k)}<b>${G.spells[k]}</b></button>`).join('')
+    : '<span class="sl">Nessuna magia: si trovano nel draft dal round 2</span>';
+}
+$('#spellbar').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || !B || B.over) return;
+  const k = b.dataset.k; if (!(G.spells[k] > 0)) return;
+  G.spells[k]--; B.castLog.push({ t: B.t, kind: k });
+  castSpell(B, k); renderSpellbar();
+});
+let flashT = null;
+function spellFx(kind, msg) {
+  const f = $('#spellFx'); f.style.setProperty('--sc', SPELLS[kind].color);
+  f.innerHTML = `${spellIcon(kind, '22cqw')}<div>${msg}</div>`;
+  f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
+  clearTimeout(flashT); flashT = setTimeout(() => f.classList.remove('on'), 1600);
+}
+
+function lessons(f) {
+  const L = [];
+  if (f.biased) L.push(`Il Campione di Comodo ha distorto ${f.biased} colpi dei tuoi eroi: ognuno valeva 2 punti in meno. Avere più eroi non risolve una distorsione. Serve l'Estrazione Casuale.`);
+  if (f.biasBlocked) L.push('I Cavalieri dell\'Estrazione Casuale hanno reso l\'esercito immune al Campione di Comodo: con un campione estratto a caso, la sua distorsione non attacca.');
+  if (f.phack) L.push('Il P-Hacker ha lanciato 20 fiale e ha colpito con l\'unica "significativa". Con Bonferroni nell\'esercito quella fiala varrebbe 20 volte meno.');
+  if (f.bonfSaved) L.push('Bonferroni ha corretto i confronti multipli: delle 20 fiale del P-Hacker nessuna ha fatto davvero male.');
+  if (f.digestArmor) L.push('Il Gigante del Literary Digest ha milioni di schede, ma nessuna estratta a caso. Senza Estrazione Casuale i tuoi colpi gli fanno solo il 20% del danno: la numerosità non compensa la distorsione.');
+  if (f.overfit) L.push(`Overfitting ha parato ${f.overfit} colpi di eroi che aveva già imparato a memoria. Contro un tipo di eroe mai visto, invece, crolla: un esercito vario lo mette in difficoltà.`);
+  if (f.cauchyBig) L.push(`Un Diavoletto di Cauchy ha messo a segno un colpo da ${Math.round(f.cauchyBig)}. Con code così pesanti la media non si stabilizza mai: la Mediana è l'unica che ne limita i danni.`);
+  if (f.capped) L.push(`La Mediana ha tagliato un colpo da ${Math.round(f.capped)} a 8. Il valore centrale non si lascia trascinare dagli estremi.`);
+  if (f.simpson) L.push('Il Golem di Simpson, abbattuto tutto intero, si è diviso in due gruppi. A guardare solo l\'aggregato non si vedeva che dentro c\'erano due storie diverse.');
+  if (f.trilussa) L.push('Il Pollo di Trilussa colpisce un eroe per 9 e un altro per 0. In media fa 4,5 a testa, ma nessuno ha ricevuto 4,5: una media senza la variabilità racconta metà della storia.');
+  if (f.murielShield && !f.murielTested) L.push(`Le tazzine di Muriel Bristol hanno fermato l'85% di ${f.murielShield} colpi: finché nessuno la mette alla prova, la sua affermazione resta in piedi. Indovinare per caso tutte le otto tazze dell'esperimento di Fisher succede una volta su 70: è quell'esperimento che distingue il talento dalla fortuna.`);
+  if (f.murielTested) L.push('Muriel Bristol è stata messa alla prova. Con otto tazze in ordine casuale, indovinarle tutte per fortuna succede una volta su 70: un esperimento ben disegnato sa distinguere il talento dal caso.');
+  if (f.censura) L.push(`La Censura è uscita dall'osservazione ${f.censura} volte prima di cadere. Un'unità che sparisce non è un'unità sconfitta: contarla come vinta o come persa falsa il bilancio, ed è il problema dei dati censurati nell'analisi di sopravvivenza.`);
+  if (f.sciame) L.push(`Lo Sciame era diviso in tre clan con una forza nascosta in comune (×${B.clanFx.map(x => fmt(x)).join(', ×')}). Sono effetti casuali: i folletti dello stesso clan si somigliano più di quanto direbbe il caso.`);
+  if (f.blackbox) L.push('I tuoi eroi a distanza non riuscivano a prendere di mira la Scatola Nera. Senza Bayes non si vede cosa c\'è dentro un modello: serve qualcuno che lo renda interpretabile.');
+  if (f.biasalgo) L.push(`Il Bias Algoritmico ha colpito ${f.biasalgo} volte, più forte sugli eroi a distanza: ha imparato da dati storici che trattavano male quel gruppo. La Randomizzazione lo costringe a trattare tutti allo stesso modo.`);
+  if (f.hydraMax || f.hydraCut) L.push(`L'Idra è arrivata a ${f.hydraMax || 3} teste` + (f.hydraCut ? ` e la Regolarizzazione gliene ha tagliate ${f.hydraCut}.` : '.') + ' Più variabili ha un modello, più i dati si disperdono: è la maledizione della dimensionalità. La Regolarizzazione, come il lasso, elimina le variabili inutili.');
+  if (f.goodhart) L.push(`Goodhart si è adattato al tuo indicatore preferito (${DEF[f.goodhart].name}) e ne ha ridotto i colpi al 25%. Quando una misura diventa un obiettivo, smette di misurare bene: contro di lui serve un esercito vario.`);
+  if (f.neymanHit || f.neymanMiss) L.push(`Neyman ha colpito forte ${f.neymanHit || 0} volte, solo dentro la sua regione critica, e ha sbagliato ${f.neymanMiss || 0} volte: è l'errore di primo tipo al 5% che aveva accettato in partenza.`);
+  if (f.bayesMax > 3) L.push(`Bayes è partito da colpi da 3 e, aggiornando la stima a ogni colpo, è arrivato a ${fmt(f.bayesMax)}. È la logica a priori → dati → a posteriori.`);
+  for (const g of B.seedH) if (g.lvl >= 3 && DEF[g.type].up3) L.push(`${g.n} ${DEF[g.type].name} erano al livello 3, con il potenziamento statistico "${DEF[g.type].up3}": ${DEF[g.type].up3d}`);
+  if (f.confondente) L.push(`Il Confondente ha legato tra loro i tuoi eroi con i suoi fili: ${f.confondente} volte un danno ricevuto da uno è arrivato anche all'altro. Sembravano collegati, ma era una terza variabile a muoverli. La Randomizzazione taglia i fili.`);
+  if (f.collider) L.push(`Il Collider ha rimandato indietro il danno ${f.collider} volte, quando due tipi di eroi lo colpivano insieme. Condizionare su un effetto comune di due cause crea un legame che in realtà non c'è.`);
+  if (f.immortale) L.push(`Il Tempo Immortale ha assorbito ${f.immortale} colpi nei primi 8 secondi. Classificare male il tempo di osservazione fa sembrare invincibile chi semplicemente non era ancora esposto al rischio. Kaplan-Meier lo conta nel modo giusto.`);
+  if (f.senno) L.push(`Il Senno di Poi ha schivato ${f.senno} colpi: sapeva già dove sarebbero arrivati, come un modello che ha visto il futuro. Solo una valutazione su dati mai visti, la Cross-validation, lo smaschera.`);
+  if (f.cox) L.push(`Cox ha messo un segno di rischio su ${f.cox} cattivi: contro di loro tutto l'esercito faceva il 25% in più, in ogni istante. È un hazard ratio costante nel tempo.`);
+  if (f.nonph) L.push('Il Titano, sotto metà salute, ha cambiato natura: i rischi non erano più proporzionali, e il segno di Cox ha smesso di funzionare. Prima di usare un modello va controllato se le sue ipotesi reggono per tutto il tempo.');
+  if (f.albero) L.push('L\'Albero Solitario ha imparato a memoria i dati che conosceva, ma ogni tipo di eroe nuovo gli ha fatto il triplo: un modello troppo complesso crolla al primo dato nuovo.');
+  if (f.reg) L.push('La Regolarizzazione ha potato i modelli troppo complessi con danni doppi: penalizzare la complessità rende le previsioni più solide.');
+  if (f.copione) L.push(`Il Copione ha rimandato indietro ${Math.round(f.copione)} punti di danno copiando i tuoi colpi. La Cross-validation lo mette in difficoltà.`);
+  if (f.ladro) L.push(`Il Ladro di Dati ha colpito ${f.ladro} volte l'eroe più debole del campo: aveva sbirciato le risposte. È il data leakage, e si combatte tenendo davvero separato il test set.`);
+  if (f.specchio) L.push(`Il Bias di Conferma mostrava numeri doppi, ma i ${f.specchio} colpi che ha ricevuto valevano il 60%: vedevi quello che volevi vedere.`);
+  if (f.quant) L.push(`La Regressione quantilica ha colpito forte ${f.quant} volte nelle code della distribuzione, dove la media non guarda.`);
+  const nmN = B.seedH.filter(g => g.type === 'media').reduce((a, g) => a + g.n, 0), nm = nmN ? { n: nmN } : null;
+  if (nm && nm.n >= 3) L.push(`Avevi ${nm.n} arcieri della Media: i loro colpi valevano 4 ± ${fmt(4 / Math.sqrt(nm.n))}. Con 1 arciere sarebbero stati 4 ± 4. Più osservazioni, stime più precise, ma non più grandi.`);
+  if (B.form) { const fh = B.form.hero, fv = B.form.vill; L.unshift(`Forma della giornata: il tuo esercito colpiva ×${fmt(fh, 2)}, i cattivi ×${fmt(fv, 2)}.` + (G.formTold ? '' : ' È un effetto casuale comune a tutte le unità di uno schieramento, e non si compensa aumentando il numero di unità: per questo anche con eserciti grandi il risultato non è mai scritto in partenza.')); G.formTold = true; }
+  const sp = f.spells || {};
+  if (sp.bootstrap) { const ks = Object.entries(sp.bootstrap.kinds).map(([t, n]) => `${n} ${short(t)}`).join(', ');
+    L.unshift(sp.bootstrap.k ? `Il Bootstrap ha ricampionato ${sp.bootstrap.k} eroi dai caduti (${ks}). Estraendo con reinserimento, i tipi più numerosi tra i caduti escono più spesso, e lo stesso tipo può uscire più volte.` : 'Hai lanciato il Bootstrap quando non era caduto nessuno: non c\'era niente da ricampionare.'); }
+  if (sp.randomizza) L.unshift(`La Randomizzazione ha tolto la distorsione a ${sp.randomizza.n} eroi e li ha resi immuni per 10 secondi. Overfitting ha dovuto ricominciare a imparare da capo.`);
+  if (sp.shrinkage && sp.shrinkage.bt) L.unshift(`Lo Shrinkage ha avvicinato la salute dei cattivi alla loro media (${Math.round(sp.shrinkage.m)}): il più colpito è stato ${DEF[sp.shrinkage.bt].name}, che ha perso ${Math.round(sp.shrinkage.best)} punti. Le stime estreme si restringono più delle altre.`);
+  if (!L.length) L.push('Uno scontro pulito: nessun cattivo è riuscito a usare il suo trucco.');
+  return L.slice(0, 7);
+}
+
+function endRound() {
+  $('#speed').classList.remove('on'); $('#clock').classList.remove('on'); $('#spellbar').classList.remove('on');
+  const won = B.winner === 'hero';
+  const loser = won ? 'vill' : 'hero';
+  // schermata VS con il cuore che si rompe
+  const n = G.lives[loser];
+  const hrow = (k, broken) => Array.from({ length: LIVES }, (_, i) => `<span class="${i >= k ? 'lost' : ''} ${i === broken ? 'breaking' : ''}" style="color:${'#fff'}">♥</span>`).join('');
+  G.lives[loser]--;
+  G.lostLast = loser;
+  { // grafico a barre: un blocco per ogni vita rimasta, quello appena perso cade
+    const col = (side, k, lostNow) => Array.from({ length: LIVES }, (_, i) => `<i class="${i >= k ? (lostNow && i === k ? 'fall' : 'gone') : ''}"></i>`).join('');
+    $('#vsBarH').innerHTML = col('hero', G.lives.hero, loser === 'hero');
+    $('#vsBarV').innerHTML = col('vill', G.lives.vill, loser === 'vill');
+    $('#vsNH').textContent = G.lives.hero; $('#vsNV').textContent = G.lives.vill;
+    $('#vsMsg').textContent = won ? 'Round vinto: i cattivi perdono una vita' : 'Round perso: perdi una vita';
+    $('#vsScr').classList.toggle('win', won); $('#vsScr').classList.toggle('lose', !won); }
+  $('#vsScr').classList.add('on'); Sfx.music(null); Sfx.play(won ? 'roundWin' : 'roundLose'); setTimeout(() => Sfx.play('heart'), 350);
+  setTimeout(() => {
+    $('#vsScr').classList.remove('on');
+    hud();
+    $('#rTitle').textContent = (won ? 'Round vinto!' : 'Round perso') + (B.timeout ? ' (ai punti)' : '');
+    $('#lessons').innerHTML = lessons(B.flags).map(t => `<li>${t}</li>`).join('');
+    $('#bNext').disabled = true;
+    $('#result').classList.add('on');
+    runLuck(won);
+  }, 3600);
+}
+
+function runLuck(won) {
+  const grid = $('#grid'); grid.innerHTML = '<i></i>'.repeat(N_SIM);
+  const cells = grid.children;
+  $('#luckPct').textContent = ''; $('#luckTxt').textContent = '';
+  $('#luckIntro').textContent = `Rigioco lo stesso scontro ${N_SIM} volte, con gli stessi due eserciti${B.castLog.length ? ' e le stesse magie lanciate negli stessi istanti' : ''}. Cambia solo il caso.`;
+  const Hh = B.seedH, Vv = B.seedV, seed0 = Math.floor(Math.random() * 1e9);
+  let i = 0, w = 0;
+  const chunk = () => {
+    const t0 = performance.now();
+    while (i < N_SIM && performance.now() - t0 < 25) { const r = simulate(Hh, Vv, seed0 + i, B.castLog); if (r === 'hero') { w++; cells[i].className = 'w'; Sfx.play('tickW'); } else { cells[i].className = 'l'; Sfx.play('tickL'); } i++; }
+    if (i < N_SIM) { setTimeout(chunk, 0); return; }
+    const p = w / N_SIM, pc = Math.round(p * 100), moe = Math.round(196 * Math.sqrt(Math.max(p * (1 - p), 0.0001) / N_SIM));
+    $('#luckPct').textContent = `${w} vittorie su ${N_SIM} (${pc}% ± ${moe})`;
+    let t;
+    if (won) t = p >= 0.7 ? 'Esercito solido: hai vinto, e con questi due eserciti vinceresti quasi sempre.'
+      : p >= 0.4 ? 'Scontro equilibrato: è andata bene, ma poteva girare dall\'altra parte.'
+      : `Ti è andata bene: con questi eserciti vinci solo ${pc} volte su 100. Questa vittoria dice poco sul tuo esercito.`;
+    else t = p >= 0.6 ? `Sfortuna: questo esercito vince ${pc} volte su 100. Un round solo non basta per giudicarlo.`
+      : p >= 0.3 ? 'Scontro equilibrato: è andata male, ma poteva girare.'
+      : 'Non è stata sfortuna: con questi eserciti perdi quasi sempre. Nel prossimo draft cerca le carte che rispondono a questi cattivi.';
+    const tot = Hh.reduce((a, g) => a + g.n, 0) + Vv.reduce((a, g) => a + g.n, 0);
+    if ((p <= 0.08 || p >= 0.92) && tot >= 20) t += ' Con eserciti così numerosi i colpi fortunati e sfortunati si compensano, e l\'esito dipende quasi solo dalla composizione: è la legge dei grandi numeri.';
+    $('#luckTxt').textContent = t + ` Il ± è il margine d'errore della stima con ${N_SIM} repliche, al 95%.`;
+    G.history.push({ round: G.round, won, p, H: Hh.map(g => ({ ...g })), V: Vv.map(g => ({ ...g })), casts: B.castLog.map(x => ({ ...x })), dmgV: { ...B.dmgV } });
+    $('#bNext').disabled = false;
+  };
+  setTimeout(chunk, 60);
+}
+
+$('#bNext').addEventListener('click', () => {
+  $('#result').classList.remove('on');
+  if (G.lives.hero === 0 || G.lives.vill === 0) return showEnd();
+  G.round++;
+  startRound();
+});
+
+function rewards(win, actBefore) {
+  const before = P.coppe;
+  const delta = win ? { facile: 20, normale: 30, difficile: 40 }[diff] : -10;
+  P.coppe = Math.max(0, P.coppe + delta); P.partite++; if (win) P.vinte++;
+  // forziere: tre carte se vinci, una se perdi, scelte tra gli eroi sbloccati
+  const pool = HERO_TYPES.filter(isUnlocked), got = [], ups = [];
+  for (let i = 0; i < (win ? 3 : 1); i++) {
+    const t = rnd(pool), k = 2 + Math.floor(Math.random() * 4), pc = P.cards[t];
+    pc.copie += k; got.push(`+${k} ${short(t)}`);
+    while (LV_NEED[pc.lvl + 1] && pc.copie >= LV_NEED[pc.lvl + 1]) { pc.copie -= LV_NEED[pc.lvl + 1]; pc.lvl++; ups.push(`${DEF[t].name} sale al livello ${pc.lvl}`); }
+  }
+  const unl = [...Object.entries(UNLOCK_AT).filter(([t, c]) => before < c && P.coppe >= c).map(([t]) => t), ...HERO_TYPES.filter(t => DEF[t].act && DEF[t].act > actBefore && DEF[t].act <= P.maxAct)].map(t => `Nuovo eroe sbloccato: ${DEF[t].name}!`);
+  saveP();
+  const promo = rankOf(P.coppe) !== rankOf(before) ? `<div class="rw big">Nuovo grado: ${rankOf(P.coppe)}</div>` : '';
+  return `<div class="rw"><b>🏆 ${delta >= 0 ? '+' : ''}${delta} coppe</b> (${P.coppe})</div>${promo}<div class="rw">${win ? 'Forziere' : 'Forziere di consolazione'}: ${got.join(', ')}</div>` +
+    ups.map(u => `<div class="rw up">${u}</div>`).join('') + unl.map(u => `<div class="rw big">${u}</div>`).join('');
+}
+function showEnd() {
+  B = null;
+  const win = G.lives.vill === 0;
+  const actBefore = P.maxAct;
+  if (win && G.act === P.maxAct && P.maxAct < 4) P.maxAct++;
+  const justUnlocked = P.maxAct > actBefore;
+  const rew = rewards(win, actBefore);
+  $('#eTitle').textContent = win ? 'VITTORIA!' : 'SCONFITTA';
+  $('#eSub').textContent = (justUnlocked ? `Hai sbloccato ${ACTS[P.maxAct].name}. ` : '') + (win ? 'I cattivi della statistica sono stati smascherati.' : 'I cattivi della statistica hanno avuto la meglio.') + ` Livello: ${DIFF[diff].label}, ${ACTS[G.act].name}.`;
+  $('#hist').innerHTML = '<tr><th>Round</th><th>Esito</th><th>Prob. di vittoria</th></tr>' +
+    G.history.map(h => `<tr><td>${h.round}</td><td>${h.won ? 'vinto' : 'perso'}</td><td>${Math.round(h.p * 100)}%</td></tr>`).join('');
+  const exp = G.history.reduce((a, h) => a + h.p, 0), real = G.history.filter(h => h.won).length;
+  $('#eNote').textContent = `Con gli eserciti che hai schierato, in media avresti vinto ${fmt(exp)} round su ${G.history.length}. Ne hai vinti ${real}.` +
+    (real - exp > 0.8 ? ' La fortuna ti ha dato una mano.' : exp - real > 0.8 ? ' La fortuna ti ha remato contro.' : ' Il risultato rispecchia abbastanza bene i tuoi eserciti.');
+  const ed = $('#end');
+  ed.style.backgroundImage = `url(assets/end_${win ? 'win' : 'lose'}${G.act}.jpg)`;
+  ed.classList.toggle('win', win); ed.classList.toggle('lose', !win);
+  $('#endPanels').classList.remove('on');
+  $('#rewards').innerHTML = rew;
+  ed.classList.add('on'); Sfx.music(null);
+  if (win && G.act === 4) showFinale(); else setTimeout(() => Sfx.play(win ? 'victory' : 'defeat'), 300);
+  advise();
+}
+
+// ---------- consigli di fine partita: rigioco il round decisivo con eserciti diversi ----------
+const COUNTER = {
+  kaplan: { censura: 'impedisce alla Censura di sparire', immortale: 'toglie l\'invulnerabilità al Tempo Immortale' },
+  cox: { nonph: 'segna i cattivi con un rischio che aumenta i danni di tutto l\'esercito' },
+  cv: { overfitting: 'colpisce con dati mai visti, che Overfitting non sa parare', copione: 'non si lascia copiare dal Copione', senno: 'non si lascia anticipare dal Senno di Poi', ladro: 'dimezza i colpi del Ladro di Dati con il test set sigillato' },
+  reg: { albero: 'pota l\'Albero Solitario con danni doppi', copione: 'semplifica il Copione con danni doppi', hydra: 'taglia una testa all\'Idra a ogni colpo, come il lasso' },
+  reff: { sciame: 'annulla le differenze tra i clan dello Sciame' },
+  mediana: { cauchy: 'taglia a 8 i colpi dalle code pesanti dei Diavoletti di Cauchy', outlier: 'riduce da 15 a 8 i colpi dell\'Outlier', trilussa: 'taglia a 8 i colpi da 9 del Pollo di Trilussa', biasalgo: 'combatte corpo a corpo, dove il Bias Algoritmico colpisce la metà' },
+  estrazione: { comodo: 'rende l\'esercito immune alla distorsione del Campione di Comodo', digest: 'fa cadere l\'armatura non casuale del Gigante del Literary Digest', biasalgo: 'combatte corpo a corpo, dove il Bias Algoritmico colpisce la metà' },
+  bonferroni: { phacker: 'divide per 20 la fiala "significativa" del P-Hacker' },
+  fisher: { muriel: 'mette alla prova Muriel Bristol e le toglie lo scudo di tazzine' },
+  bayes: { scatola: 'rende la Scatola Nera visibile agli eroi a distanza' },
+  tlc: { simpson: 'tiene in piedi l\'esercito mentre il Golem di Simpson si divide' },
+  foresta: { hydra: 'lavora su pochi predittori alla volta e non subisce la dispersione dell\'Idra', overfitting: 'colpisce con un voto di sette alberi, meno prevedibile per Overfitting' },
+};
+function swapArmy(H, from, to) {
+  return H.map(g => g.type !== from ? { ...g } : { type: to, lvl: g.lvl, n: Math.max(1, Math.round(g.n / DEF[from].count * DEF[to].count)) });
+}
+// ricostruisce l'esercito di un round a partire dalle scelte registrate, con una scelta eventualmente sostituita
+function rebuild(log, round, swapAt, alt) {
+  const army = [];
+  log.forEach((p, i) => {
+    if (p.round > round) return;
+    const c = i === swapAt ? p.offer[alt] : p.offer[p.chosen];
+    if (c.kind !== 'spell') applyCard(army, c);
+  });
+  return heroArmy(army);
+}
+// esegue tante simulazioni senza bloccare la pagina; seed comuni a tutti gli eserciti
+function runJobs(jobs, R, onTick) {
+  return new Promise(res => {
+    let ji = 0, k = 0, w = 0;
+    const step = () => {
+      const t0 = performance.now();
+      while (ji < jobs.length && performance.now() - t0 < 30) {
+        const j = jobs[ji];
+        if (simulate(j.H, R.V, 7777 + k, R.casts) === 'hero') w++;
+        if (++k >= j.n) { j.p = w / j.n; k = 0; w = 0; ji++; onTick && onTick(); }
+      }
+      if (ji < jobs.length) setTimeout(step, 0); else res(jobs);
+    };
+    setTimeout(step, 30);
+  });
+}
+const cardTxt = c => c.kind === 'spell' ? 'Magia: ' + SPELLS[c.spell].name : cardLabel(c, true);
+async function advise() {
+  const box = $('#advice');
+  const lost = G.history.filter(h => !h.won), R = lost.length ? lost[lost.length - 1] : G.history[G.history.length - 1];
+  if (!R) { box.innerHTML = ''; return; }
+  const log = (G.log || []).filter(p => p.round <= R.round);
+  const say = t => { const e = $('#advP'); if (e) e.textContent = t; };
+  box.innerHTML = `<h3>Come potevi vincere</h3><p id="advP">Rigioco il round ${R.round}…</p>`;
+  // 1. le carte che ti sono state davvero offerte: cambio una scelta alla volta
+  const base = { H: rebuild(log, R.round, -1), n: 100 };
+  const alts = [];
+  log.forEach((p, i) => p.offer.forEach((c, j) => { if (j !== p.chosen && c.kind !== 'spell') alts.push({ i, j, pk: p, H: rebuild(log, R.round, i, j), n: 10 }); }));
+  let done = 0; const tot1 = 100 + alts.length * 10 + 300;
+  const tick = n => () => { done += n; say(`Provo le carte che ti erano state offerte… ${Math.min(99, Math.round(done / tot1 * 100))}%`); };
+  await runJobs([base], R, tick(100));
+  await runJobs(alts, R, tick(10));
+  const topA = [...alts].sort((a, b) => b.p - a.p).slice(0, 3).map(a => ({ ...a, n: 100 }));
+  await runJobs(topA, R, tick(100));
+  topA.sort((a, b) => b.p - a.p);
+  const bestA = topA[0];
+  // 2. se non basta, provo a cambiare il mazzo iniziale
+  let deck = null;
+  if (!bestA || bestA.p < 0.5) {
+    const types = [...new Set(R.H.map(g => g.type))];
+    const cands = [];
+    for (const y of types) for (const x of HERO_TYPES) {
+      if (types.includes(x) || (DEF[x].rival && types.filter(t => t !== y).includes(DEF[x].rival))) continue;
+      cands.push({ from: y, to: x, H: heroArmy(swapArmy(base.H, y, x)), n: 10 });
+    }
+    let d2 = 0; const tot2 = cands.length * 10 + 300;
+    const tk = n => () => { d2 += n; say(`Con le carte offerte non bastava: provo mazzi diversi… ${Math.min(99, Math.round(d2 / tot2 * 100))}%`); };
+    await runJobs(cands, R, tk(10));
+    deck = [...cands].sort((a, b) => b.p - a.p).slice(0, 3).map(c => ({ ...c, n: 100 }));
+    await runJobs(deck, R, tk(100));
+    deck.sort((a, b) => b.p - a.p);
+  }
+  report(R, base, topA, deck, log);
+}
+function report(R, base, topA, deck, log) {
+  const pc = x => Math.round(x * 100), b0 = pc(base.p);
+  const dm = Object.entries(R.dmgV).sort((a, b) => b[1] - a[1]), tot = dm.reduce((a, x) => a + x[1], 0) || 1;
+  const vtypes = R.V.map(g => g.type);
+  const GEN = { kaplan: 'tiene il conto giusto di chi esce dall\'osservazione', cox: 'aumenta del 25% i danni di tutti contro i cattivi che colpisce', cv: 'porta una prima linea veloce che lavora su dati mai visti', reg: 'pota i modelli troppo complessi', quant: 'colpisce forte le code: i cattivi intatti e quelli quasi finiti', reff: 'fa prendere forza in prestito ai tipi di eroe con poche unità', tlc: 'riduce la variabilità dei colpi alleati e cura i feriti', neyman: 'finisce con colpi da 14 i cattivi già indeboliti', bayes: 'impara a colpire sempre più forte lo stesso tipo di cattivo', kpearson: 'ha colpi con la coda lunga a destra, che ogni tanto fanno molto male', foresta: 'colpisce con il voto di sette alberi, forte e regolare', media: 'porta tante unità a distanza, con colpi sempre più precisi', fisher: 'colpisce da lontano con regolarità', mediana: 'tiene la prima linea e limita i colpi estremi', estrazione: 'dà una prima linea robusta e immune alla distorsione', bonferroni: 'colpisce da lontano e neutralizza il P-Hacker' };
+  const why = x => { const m = COUNTER[x] || {}; const hit = vtypes.filter(v => m[v]); return hit.length ? `${DEF[x].name} ${m[hit[0]]}.` : `${DEF[x].name} ${GEN[x] || 'cambia la composizione dell\'esercito'}.`; };
+  const nth = i => { const p = log[i]; const same = log.filter((q, k) => q.round === p.round && k <= i && !q.bonus).length; return `round ${p.round}, ${p.bonus ? 'scelta extra' : same + 'ª scelta'}`; };
+  let html = `<h3>Come potevi vincere</h3><p>Ho rigiocato ${R.won ? 'l\'ultimo round' : `il round ${R.round}, l'ultimo che hai perso,`} 100 volte con l'esercito che avevi: vincevi <b>${b0} volte su 100</b>.</p>`;
+  if (dm.length) html += `<p style="margin-top:1.2cqw">Il cattivo che ti ha fatto più male è stato <b>${DEF[dm[0][0]].name}</b>, con il ${Math.round(dm[0][1] / tot * 100)}% dei danni${dm[1] ? `, seguito da ${DEF[dm[1][0]].name} (${Math.round(dm[1][1] / tot * 100)}%)` : ''}.</p>`;
+  html += `<p style="margin-top:1.6cqw"><b>Con le carte che ti erano state offerte.</b> Ho provato a cambiare una tua scelta alla volta, prendendo una delle altre due carte che avevi davanti, e a ricostruire l'esercito da lì in poi.</p>`;
+  const goodA = topA.filter(a => pc(a.p) > b0);
+  if (goodA.length) html += '<ul class="lessons">' + goodA.map(a => `<li>Nel ${nth(a.i)}: <b>${cardTxt(a.pk.offer[a.j])}</b> invece di <b>${cardTxt(a.pk.offer[a.pk.chosen])}</b> → ${pc(a.p)} vittorie su 100 (${pc(a.p) - b0 >= 0 ? '+' : ''}${pc(a.p) - b0}).</li>`).join('') + '</ul>';
+  else html += '<p>Nessuna scelta diversa tra le carte offerte avrebbe migliorato il risultato.</p>';
+  if (b0 >= 50) html += `<p style="margin-top:1.2cqw">Il tuo esercito era già quello giusto: quel round l'hai perso per sfortuna, perché con quelle unità vincevi ${b0} volte su 100.</p>`;
+  else if (goodA.length && pc(goodA[0].p) >= 50) html += `<p style="margin-top:1.2cqw">Bastava questa scelta: con le carte che avevi davanti, il round si poteva vincere.</p>`;
+  if (deck) {
+    html += `<p style="margin-top:1.6cqw"><b>Con un mazzo diverso.</b> Con le sole carte offerte non arrivavi a vincere più di metà delle volte, quindi ho provato a cambiare uno dei 4 eroi scelti all'inizio, a parità di carte pescate:</p>`;
+    const goodD = deck.filter(d => pc(d.p) > b0);
+    if (goodD.length) html += '<ul class="lessons">' + goodD.map(d => `<li><b>${DEF[d.to].name}</b> nel mazzo al posto di <b>${DEF[d.from].name}</b> → ${pc(d.p)} vittorie su 100 (+${pc(d.p) - b0}). ${why(d.to)}</li>`).join('') + '</ul>';
+    else html += '<p>Neanche cambiando un eroe del mazzo il round diventava vincibile: contava di più il numero di unità.</p>';
+    const rec = [];
+    for (const [v] of dm.slice(0, 2)) for (const [h, m] of Object.entries(COUNTER)) if (m[v] && !R.H.find(g => g.type === h)) { rec.push(`contro ${DEF[v].name} metti nel mazzo ${DEF[h].name}, che ${m[v]}`); break; }
+    if (rec.length) html += `<p style="margin-top:1.2cqw"><b>In sintesi:</b> ${rec.join('; ')}.</p>`;
+  }
+  html += `<p style="margin-top:1.2cqw;font-size:2.6cqw;opacity:.75">Ogni confronto usa le stesse sequenze casuali per tutti gli eserciti, così le differenze dipendono dalle scelte e non dalla fortuna.</p>`;
+  $('#advice').innerHTML = html;
+}
+$('#bAgain').addEventListener('click', () => { $('#end').classList.remove('on'); openDeck(); });
+$('#bAgain2').addEventListener('click', () => { $('#end').classList.remove('on'); openDeck(); });
+$('#bRecap').addEventListener('click', () => $('#endPanels').classList.add('on'));
+
+// ---------- audio ----------
+document.addEventListener('pointerdown', () => Sfx.init(), { capture: true });
+document.addEventListener('click', e => { if (e.target.closest('.btn, #diff button, #acts button, #speed button, .cc')) Sfx.play('click'); }, { capture: true });
+const AUD = { all: '♫', sfx: '♪', off: '✕' }, AUDT = { all: 'Suoni e musica', sfx: 'Solo suoni', off: 'Audio spento' };
+function audLabel() { $('#aud').textContent = AUD[Sfx.mode()]; $('#aud').title = AUDT[Sfx.mode()] + ' (tocca per cambiare)'; $('#aud').classList.toggle('off', Sfx.mode() === 'off'); }
+$('#aud').addEventListener('click', e => { e.stopPropagation(); Sfx.cycle(); audLabel(); });
+audLabel();
+// aggancio per i test automatici (attivo solo con ?debug nell'indirizzo)
+if (location.search.includes('debug')) window.__dbg = { B: () => B, cardHTML: (c, i) => cardHTML(c, i), offer: o => { G.offer = o; $('#cards').innerHTML = o.map(cardHTML).join(''); $('#draft').classList.add('on'); }, finale: () => { $('#end').classList.add('on'); showFinale(); }, G: () => G, P: () => P, lives: (h, v) => { G.lives.hero = h; G.lives.vill = v; hud(); } };
+
+$('#bResetNo').addEventListener('click', () => $('#resetOv').classList.remove('on'));
+$('#bResetYes').addEventListener('click', () => {
+  const nome = P.nome, anon = P.anon;
+  P = { coppe: 0, partite: 0, vinte: 0, cards: {}, maxAct: 1, nome, anon };
+  for (const t of HERO_TYPES) P.cards[t] = { lvl: 1, copie: 0 };
+  try { localStorage.removeItem('scontro-atto2'); } catch (e) {}
+  saveP(); $('#resetOv').classList.remove('on'); act = 1; openDeck();
+});
+
+// ---------- fine del gioco: vinto l'Atto IV ----------
+let finRaf = null;
+function showFinale() {
+  const ov = $('#finale');
+  $('#finStats').textContent = `${P.coppe} coppe · ${rankOf(P.coppe)} · ${P.vinte} partite vinte su ${P.partite}`;
+  $('#finName').textContent = P.anon ? 'Campione anonimo' : (P.nome || 'Campione');
+  const heroes = [...HERO_TYPES.filter(isUnlocked), ...Object.values(CHAMP)];
+  $('#finHeroes').innerHTML = heroes.map((t, i) => `<img src="${IMG(t)}" alt="" style="animation-delay:${(i * 0.13).toFixed(2)}s;--r:${(i % 2 ? 6 : -6)}deg">`).join('');
+  ov.classList.add('on');
+  Sfx.anthem(true);
+  // coriandoli e fuochi d'artificio su canvas
+  const c = $('#finCv'), x = c.getContext('2d'), r = c.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+  c.width = r.width * dpr; c.height = r.height * dpr;
+  const Wc = c.width, Hc = c.height, conf = [], sparks = [];
+  const COL = ['#ffd977', '#f26a74', '#5d8cff', '#8ef06a', '#c9a2ff', '#7ff5e0', '#ffffff'];
+  for (let i = 0; i < 160; i++) conf.push({ x: Math.random() * Wc, y: -Math.random() * Hc, vy: (1 + Math.random() * 2) * dpr, vx: (Math.random() - 0.5) * dpr, a: Math.random() * 6, va: (Math.random() - 0.5) * 0.2, s: (4 + Math.random() * 5) * dpr, c: COL[i % COL.length] });
+  let t = 0;
+  const loop = () => {
+    t++;
+    x.clearRect(0, 0, Wc, Hc);
+    if (t % 38 === 1) { const cx = Wc * (0.15 + Math.random() * 0.7), cy = Hc * (0.08 + Math.random() * 0.3), col = COL[Math.floor(Math.random() * 6)];
+      for (let i = 0; i < 70; i++) { const an = Math.random() * 6.283, sp = (1.5 + Math.random() * 3.5) * dpr; sparks.push({ x: cx, y: cy, vx: Math.cos(an) * sp, vy: Math.sin(an) * sp, life: 60 + Math.random() * 30, c: col }); }
+      if (t > 1) Sfx.play('boom'); }
+    for (let i = sparks.length - 1; i >= 0; i--) { const p = sparks[i]; p.x += p.vx; p.y += p.vy; p.vy += 0.04 * dpr; p.vx *= 0.985; p.life--;
+      if (p.life <= 0) { sparks.splice(i, 1); continue; } x.globalAlpha = Math.min(1, p.life / 40); x.fillStyle = p.c; x.beginPath(); x.arc(p.x, p.y, 2.2 * dpr, 0, 7); x.fill(); }
+    x.globalAlpha = 1;
+    for (const p of conf) { p.y += p.vy; p.x += p.vx + Math.sin((t + p.s) * 0.05) * 0.6; p.a += p.va; if (p.y > Hc) { p.y = -10; p.x = Math.random() * Wc; }
+      x.save(); x.translate(p.x, p.y); x.rotate(p.a); x.fillStyle = p.c; x.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); x.restore(); }
+    finRaf = requestAnimationFrame(loop);
+  };
+  cancelAnimationFrame(finRaf); loop();
+}
+function closeFinale() { cancelAnimationFrame(finRaf); Sfx.anthem(false); $('#finale').classList.remove('on'); }
+$('#bFinRecap').addEventListener('click', () => { closeFinale(); $('#endPanels').classList.add('on'); });
+$('#bFinNew').addEventListener('click', () => { closeFinale(); $('#end').classList.remove('on'); openDeck(); });
+
+}
+</script>
+</body>
+</html>
