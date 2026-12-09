@@ -1568,7 +1568,7 @@ function setNameMode(m) {
     : pw ? 'Il nome comparirà nella classifica. Con la password potrai riprendere la partita da un altro browser o da un altro dispositivo.'
     : 'Il nome comparirà nella classifica, accanto alle coppe che guadagni.';
   $('#pwdIn').style.display = pw ? '' : 'none';
-  $('#pwdIn').placeholder = m === 'resume' ? 'La tua password' : 'Scegli una password (almeno 4 caratteri)';
+  $('#pwdIn').placeholder = m === 'resume' ? 'La tua password' : 'Password (almeno 4 caratteri)';
   $('#pwdIn').autocomplete = m === 'resume' ? 'current-password' : 'new-password';
   $('#bName').textContent = m === 'resume' ? 'Entra' : 'Conferma';
   $('#bResume').style.display = pw ? '' : 'none';
