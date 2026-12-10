@@ -15,6 +15,13 @@ Quattro atti (la Biblioteca, il Casinò, la Serra, la Piattaforma), ognuno con i
 
 Dentro il gioco, "Come funziona" spiega regole, simulazione e distribuzioni.
 
+## Sul telefono
+
+Il gioco si installa come un'app, con la sua icona, e si apre a tutto schermo.
+
+- **Android (Chrome):** apri il sito, menu ⋮ → *Installa app* (o *Aggiungi a schermata Home*).
+- **iPhone (Safari):** apri il sito, tasto Condividi → *Aggiungi alla schermata Home*. L'icona compare anche nella Libreria app.
+
 ## Note
 
 - Il gioco è un'unica pagina HTML, senza installazione. Le immagini sono nella cartella `assets`.

@@ -2,7 +2,15 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2a2040">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Stat Siege">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>Stat Siege – L'assedio degli errori statistici</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -15,6 +23,14 @@
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 html,body{height:100%;background:#2a2040;font-family:'Fredoka',system-ui,-apple-system,'Segoe UI',sans-serif;color:var(--ink);-webkit-user-select:none;user-select:none;overflow:hidden}
 #app{height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px}
+/* telefono o app installata: l'arena occupa tutto lo schermo disponibile, il resto è lo stesso sfondo sfocato */
+@media (max-width:600px), (display-mode:fullscreen), (display-mode:standalone){
+  html{background:#2a2040} body{background:transparent}
+  body::before{content:'';position:fixed;inset:-40px;background:url(assets/arena.jpg) center/cover;filter:blur(24px) brightness(.55);z-index:-1}
+  #app{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);gap:0}
+  #arena{width:min(100vw,calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 0.5625))!important;border-radius:0!important;box-shadow:0 0 30px rgba(0,0,0,.5)}
+  footer{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 2px);text-align:center;font-size:9px;opacity:.75;pointer-events:none}
+}
 #arena{position:relative;width:min(96vw,calc((100dvh - 30px) * 0.5625));aspect-ratio:1449/2576;background:url(assets/arena.jpg) center/100% 100% no-repeat;border-radius:2.5cqw;overflow:hidden;container-type:inline-size;box-shadow:0 10px 40px rgba(0,0,0,.45)}
 #cv{position:absolute;inset:0;width:100%;height:100%;z-index:5}
 footer{font-size:10px;color:#9d93b3}
@@ -2414,6 +2430,10 @@ $('#bFinRecap').addEventListener('click', () => { closeFinale(); $('#endPanels')
 $('#bFinNew').addEventListener('click', () => { closeFinale(); $('#end').classList.remove('on'); openDeck(); });
 
 }
+</script>
+<script>
+// app installabile: il service worker si registra solo sul sito pubblicato (non dentro claude.ai)
+if ('serviceWorker' in navigator && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
 </html>

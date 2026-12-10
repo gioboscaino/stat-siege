@@ -1,0 +1,19 @@
+{
+  "name": "Stat Siege – L'assedio degli errori statistici",
+  "short_name": "Stat Siege",
+  "description": "Gioco didattico sulla statistica: i metodi statistici contro gli errori statistici.",
+  "lang": "it",
+  "start_url": "./",
+  "scope": "./",
+  "id": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "portrait",
+  "background_color": "#2a2040",
+  "theme_color": "#2a2040",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
